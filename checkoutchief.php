@@ -3,7 +3,7 @@
  * Plugin Name:       CheckoutChief – AI Connector for WooCommerce
  * Plugin URI:        https://checkoutchief.com
  * Description:       Run your WooCommerce store from Claude, ChatGPT and other MCP clients, with guardrails: one-click OAuth connect, confirmations before changes, an activity log and undo.
- * Version:           0.1.0
+ * Version:           1.0.0
  * Requires at least: 6.9
  * Requires PHP:      8.1
  * Requires Plugins:  woocommerce
@@ -19,7 +19,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CHECKOUTCHIEF_VERSION', '0.1.0' );
+define( 'CHECKOUTCHIEF_VERSION', '1.0.0' );
 define( 'CHECKOUTCHIEF_FILE', __FILE__ );
 define( 'CHECKOUTCHIEF_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CHECKOUTCHIEF_URL', plugin_dir_url( __FILE__ ) );

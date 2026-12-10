@@ -5,7 +5,7 @@ Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
 Requires Plugins: woocommerce
-Stable tag: 0.1.0
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -110,5 +110,5 @@ CheckoutChief does not send data to the plugin authors or to any third party. Da
 
 == Changelog ==
 
-= 0.1.0 =
-* First version: OAuth connect, 10 store tools, approval card and approval page, activity log with undo, connection check.
+= 1.0.0 =
+* Initial release

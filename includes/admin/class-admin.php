@@ -8,6 +8,7 @@
 
 namespace CheckoutChief\Admin;
 
+use CheckoutChief\Approvals;
 use CheckoutChief\Audit_Log;
 use CheckoutChief\Oauth\Oauth_Server;
 use CheckoutChief\Plugin;
@@ -256,6 +257,11 @@ final class Admin {
 		if ( Settings::get( 'read_only_mode' ) ) {
 			$this->notice( __( 'Read-only mode is on. AI apps can look at your store but cannot change anything. Turn it off in Settings.', 'checkoutchief' ), 'warning' );
 		}
+		$waiting = count( Approvals::pending() );
+		if ( $waiting ) {
+			/* translators: %d: number of changes waiting */
+			$this->notice( sprintf( _n( '%d change is waiting for your approval. Review it on the Activity page.', '%d changes are waiting for your approval. Review them on the Activity page.', $waiting, 'checkoutchief' ), $waiting ), 'warning' );
+		}
 		?>
 		<section class="cc-card">
 			<div class="cc-card__header">
@@ -397,10 +403,14 @@ final class Admin {
 			Audit_Log::STATUS_PREVIEW => array( __( 'Preview', 'checkoutchief' ), 'cc-badge--brand' ),
 			Audit_Log::STATUS_ERROR   => array( __( 'Error', 'checkoutchief' ), 'cc-badge--danger' ),
 			Audit_Log::STATUS_DENIED  => array( __( 'Blocked', 'checkoutchief' ), 'cc-badge--warning' ),
-			Audit_Log::STATUS_UNDONE  => array( __( 'Undone', 'checkoutchief' ), '' ),
+			Audit_Log::STATUS_UNDONE   => array( __( 'Undone', 'checkoutchief' ), '' ),
+			Audit_Log::STATUS_AWAITING => array( __( 'Waiting for approval', 'checkoutchief' ), 'cc-badge--warning' ),
+			Audit_Log::STATUS_APPROVED => array( __( 'Approved', 'checkoutchief' ), 'cc-badge--brand' ),
+			Audit_Log::STATUS_EXPIRED  => array( __( 'Expired', 'checkoutchief' ), '' ),
 		);
 
 		$this->open( 'activity', __( 'Activity', 'checkoutchief' ), __( 'Everything AI apps did in your store. Changes marked Done can be undone.', 'checkoutchief' ) );
+		$this->render_waiting();
 
 		if ( ! $data['rows'] ) {
 			$this->empty_state( 'list', __( 'No activity yet', 'checkoutchief' ), __( 'When an AI app reads or changes your store, it shows up here.', 'checkoutchief' ) );
@@ -480,6 +490,42 @@ final class Admin {
 		$this->close();
 	}
 
+	private function render_waiting(): void {
+		$pending = Approvals::pending();
+		if ( ! $pending ) {
+			return;
+		}
+		?>
+		<section class="cc-card">
+			<div class="cc-card__header">
+				<h2><?php esc_html_e( 'Waiting for your approval', 'checkoutchief' ); ?></h2>
+				<p><?php esc_html_e( 'Nothing changes until you approve. Requests expire after 30 minutes.', 'checkoutchief' ); ?></p>
+			</div>
+			<div class="cc-card__body" style="padding:0">
+				<table class="cc-table">
+					<tbody>
+					<?php foreach ( $pending as $row ) : ?>
+						<?php
+						$client  = Oauth_Server::get_client( (string) $row['client_id'] );
+						$changes = array_keys( (array) ( $row['preview_data']['changes'] ?? array() ) );
+						?>
+						<tr>
+							<td>
+								<span class="cc-cell-strong"><?php echo esc_html( (string) ( $row['preview_data']['label'] ?? $row['tool'] ) ); ?></span>
+								<span class="cc-cell-sub"><?php echo esc_html( implode( ', ', array_map( static fn( $c ) => str_replace( '_', ' ', (string) $c ), $changes ) ) ); ?></span>
+							</td>
+							<td class="cc-nowrap"><?php echo esc_html( $client ? $client['client_name'] : __( 'AI app', 'checkoutchief' ) ); ?></td>
+							<td class="cc-secondary cc-nowrap"><?php echo esc_html( self::human_time( $row['created_at'] ) ); ?></td>
+							<td class="cc-cell-actions"><a class="cc-btn cc-btn--primary cc-btn--sm" href="<?php echo esc_url( Approvals::url( $row['approval_id'] ) ); ?>"><?php esc_html_e( 'Review', 'checkoutchief' ); ?></a></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+		</section>
+		<?php
+	}
+
 	/* ------------------------------------------------------------------
 	 * Settings
 	 * ------------------------------------------------------------------ */
@@ -509,8 +555,8 @@ final class Admin {
 					</div>
 					<div class="cc-setting">
 						<div class="cc-setting__text">
-							<span class="cc-setting__title"><?php esc_html_e( 'Preview before every change', 'checkoutchief' ); ?></span>
-							<p class="cc-setting__desc"><?php esc_html_e( 'The AI shows you what will change and asks before it edits a product or order. This cannot be turned off.', 'checkoutchief' ); ?></p>
+							<span class="cc-setting__title"><?php esc_html_e( 'Approve every change', 'checkoutchief' ); ?></span>
+							<p class="cc-setting__desc"><?php esc_html_e( 'When the AI wants to change a product or order, you get a link to an approval page on this site showing exactly what will change. Nothing changes until you approve it there. This cannot be turned off.', 'checkoutchief' ); ?></p>
 						</div>
 						<div class="cc-setting__control">
 							<span class="cc-badge cc-badge--success"><?php esc_html_e( 'Always on', 'checkoutchief' ); ?></span>

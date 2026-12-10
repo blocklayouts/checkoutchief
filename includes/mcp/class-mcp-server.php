@@ -116,7 +116,7 @@ final class Mcp_Server {
 			),
 			'instructions'    => sprintf(
 				'You are connected to the WooCommerce store "%1$s" (%2$s). Prices are in %3$s and dates in the store time zone (%4$s). '
-				. 'Tools that change the store return a preview first: show the user exactly what will change, and call the tool again with confirm=true only after the user agrees. '
+				. 'Tools that change the store never apply changes directly: they return an approval link. Show the user the changes and the link, and ask them to approve on their WordPress site. After they approve, call the same tool again with the same arguments to get the result. Never say a change is done until a call returns status done. '
 				. 'Never send customer emails unless the user asks for it. Customer contact details may be masked for privacy.',
 				get_bloginfo( 'name' ),
 				home_url(),

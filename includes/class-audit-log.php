@@ -18,6 +18,9 @@ final class Audit_Log {
 	const STATUS_ERROR   = 'error';
 	const STATUS_DENIED  = 'denied';
 	const STATUS_UNDONE  = 'undone';
+	const STATUS_AWAITING = 'awaiting'; // A change waiting for the store owner's approval.
+	const STATUS_APPROVED = 'approved'; // The store owner approved it; the applied change has its own entry.
+	const STATUS_EXPIRED  = 'expired';  // Nobody decided in time.
 
 	public static function register_cleanup(): void {
 		add_action( self::CLEANUP_HOOK, array( self::class, 'cleanup' ) );
@@ -153,6 +156,13 @@ final class Audit_Log {
 		return $message;
 	}
 
+	public static function set_status( int $id, string $status, string $summary ): void {
+		global $wpdb;
+		if ( $id > 0 ) {
+			$wpdb->update( Install::table( 'log' ), array( 'status' => $status, 'summary' => $summary ), array( 'id' => $id ), array( '%s', '%s' ), array( '%d' ) );
+		}
+	}
+
 	public static function cleanup(): void {
 		global $wpdb;
 		$days  = (int) Settings::get( 'log_retention_days' );
@@ -163,5 +173,7 @@ final class Audit_Log {
 		$tokens = Install::table( 'tokens' );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$tokens} WHERE expires_at < %s", gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ) );
+
+		Approvals::cleanup( $days );
 	}
 }

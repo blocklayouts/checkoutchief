@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Install {
 
-	const DB_VERSION        = '1';
+	const DB_VERSION        = '2';
 	const DB_VERSION_OPTION = 'checkoutchief_db_version';
 
 	public static function activate(): void {
@@ -95,6 +95,31 @@ final class Install {
 				undo_data longtext DEFAULT NULL,
 				PRIMARY KEY  (id),
 				KEY created_at (created_at)
+			) {$charset};"
+		);
+
+		// Changes waiting for, or decided by, a human on the approval page.
+		$approvals = self::table( 'approvals' );
+		dbDelta(
+			"CREATE TABLE {$approvals} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				approval_id char(36) NOT NULL,
+				tool varchar(100) NOT NULL,
+				args longtext NOT NULL,
+				args_hash char(64) NOT NULL,
+				user_id bigint(20) unsigned NOT NULL,
+				client_id varchar(64) NOT NULL DEFAULT '',
+				preview longtext NOT NULL,
+				status varchar(16) NOT NULL,
+				result longtext DEFAULT NULL,
+				log_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				created_at datetime NOT NULL,
+				expires_at datetime NOT NULL,
+				decided_at datetime DEFAULT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY approval_id (approval_id),
+				KEY lookup (user_id, client_id, tool, args_hash),
+				KEY status (status, expires_at)
 			) {$charset};"
 		);
 	}

@@ -16,9 +16,10 @@ final class Router {
 
 	public function register(): void {
 		// Discovery runs on setup_theme (before init), so other plugins that claim every /.well-known/ path
-		// on init cannot shadow our documents. The consent page needs the logged-in user, so it runs on init.
+		// on init cannot shadow our documents. The consent and approval pages need the logged-in user and
+		// WooCommerce data, so they run on init after WooCommerce has loaded.
 		add_action( 'setup_theme', array( $this, 'route_discovery' ), 1 );
-		add_action( 'init', array( $this, 'route_authorize' ), 1 );
+		add_action( 'init', array( $this, 'route_authorize' ), 20 ); // After WooCommerce registers its post types (init 5), so products and orders can load.
 	}
 
 	public static function authorize_url(): string {
@@ -67,6 +68,11 @@ final class Router {
 		$authorize_path = untrailingslashit( (string) wp_parse_url( self::authorize_url(), PHP_URL_PATH ) );
 		if ( '' !== $path && $path === $authorize_path ) {
 			( new Oauth_Server() )->handle_authorize();
+		}
+
+		$approve_path = untrailingslashit( (string) wp_parse_url( home_url( '/checkoutchief/approve' ), PHP_URL_PATH ) );
+		if ( '' !== $path && $path === $approve_path ) {
+			Approvals::handle_page();
 		}
 	}
 }

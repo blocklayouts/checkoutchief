@@ -335,7 +335,7 @@ final class Oauth_Server {
 			<label class="perm">
 				<input type="checkbox" name="allow_write" value="1" <?php checked( $suggest_write ); ?> />
 				<strong><?php esc_html_e( 'Also allow changes', 'checkoutchief' ); ?></strong>
-				<span><?php esc_html_e( 'Edit products and update orders. The AI shows you a preview and asks before every change, and you can undo changes from WooCommerce → CheckoutChief.', 'checkoutchief' ); ?></span>
+				<span><?php esc_html_e( 'Edit products and update orders. Every change waits for your approval on this site, and you can undo changes from CheckoutChief → Activity.', 'checkoutchief' ); ?></span>
 			</label>
 			<p class="who">
 				<?php
@@ -365,34 +365,11 @@ final class Oauth_Server {
 	}
 
 	private function page_header( string $title ): void {
-		header( 'Content-Type: text/html; charset=utf-8' );
-		?>
-<!DOCTYPE html>
-<html <?php language_attributes(); ?>>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title><?php echo esc_html( $title . ' · CheckoutChief' ); ?></title>
-<style>
-	body{margin:0;background:#f4f4f2;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1d1d1b}
-	.card{max-width:460px;margin:8vh auto;background:#fff;border-radius:14px;padding:32px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-	.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;color:#15151b;margin-bottom:20px}.brand svg{width:32px;height:32px}
-	h1{font-size:22px;margin:0 0 8px}.lead{color:#444;margin:0 0 20px}
-	.perm{display:block;border:1px solid #e4e4e0;border-radius:10px;padding:12px 14px;margin-bottom:10px}
-	.perm span{display:block;color:#666;font-size:13px;margin-top:2px}.perm input{margin-right:6px}
-	label.perm{cursor:pointer}.who{font-size:13px;color:#555}
-	.actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
-	button{font:inherit;border-radius:8px;padding:9px 18px;cursor:pointer;border:1px solid #d0d0cb;background:#fff}
-	button.primary{background:#4e4bf8;border-color:#4e4bf8;color:#fff;font-weight:600}button.primary:hover{background:#3b37e0}input[type=checkbox]{accent-color:#4e4bf8}
-</style>
-</head>
-<body><div class="card"><div class="brand"><?php echo \CheckoutChief\Admin\Admin::logo(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static plugin file. ?>CheckoutChief</div>
-		<?php
+		\CheckoutChief\Front_Page::open( $title );
 	}
 
 	private function page_footer(): void {
-		echo '</div></body></html>';
+		\CheckoutChief\Front_Page::close();
 	}
 
 	private function redirect_with( string $redirect_uri, array $params ): void {

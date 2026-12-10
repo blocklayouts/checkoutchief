@@ -18,7 +18,7 @@ final class Add_Order_Note extends Write_Tool {
 	}
 
 	public function description(): string {
-		return 'Add a note to an order. Private by default; with for_customer=true the customer gets it by email. Returns a preview first; call again with confirm=true after the user agrees.';
+		return 'Add a note to an order. Private by default; with for_customer=true the customer gets it by email. Needs approval from the store owner: the first call returns an approval link for the user, nothing changes until they approve.';
 	}
 
 	public function capability(): string {

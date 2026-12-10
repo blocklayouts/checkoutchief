@@ -1,0 +1,124 @@
+<?php
+/**
+ * Protects CheckoutChief's own requests from problems common on real hosting.
+ *
+ * Runs as soon as the plugin file loads, before other plugins, and only for CheckoutChief
+ * URLs (MCP and OAuth endpoints, discovery documents, consent and approval pages):
+ *
+ * - Hides PHP notices from the response, so notices printed by other plugins cannot corrupt
+ *   the JSON an AI app reads. Errors are still logged.
+ * - Throws away stray output (blank lines, BOMs, debug echoes from other plugins) before the
+ *   REST API sends our JSON.
+ * - Recovers the Authorization header on hosts that hide it from PHP (common with Apache + CGI).
+ * - Tells page caches never to cache these responses.
+ *
+ * @package CheckoutChief
+ */
+
+namespace CheckoutChief;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Request_Guard {
+
+	/** Output buffer level we opened, or 0. */
+	private static int $buffer_level = 0;
+
+	/** Where the bearer token was found, for diagnostics. */
+	private static string $auth_source = '';
+
+	public static function boot(): void {
+		if ( ! self::is_own_request() ) {
+			return;
+		}
+
+		@ini_set( 'display_errors', '0' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.IniSet.display_errors_Disallowed -- Request-scoped: keeps other plugins' notices out of our JSON. Logging is unaffected.
+
+		self::recover_authorization_header();
+
+		foreach ( array( 'DONOTCACHEPAGE', 'DONOTCACHEDB', 'DONOTCACHEOBJECT' ) as $constant ) {
+			if ( ! defined( $constant ) ) {
+				define( $constant, true );
+			}
+		}
+
+		ob_start();
+		self::$buffer_level = ob_get_level();
+		add_filter( 'rest_pre_serve_request', array( self::class, 'discard_stray_output' ), 0 );
+		add_filter( 'rest_post_dispatch', array( self::class, 'no_store_headers' ), 10, 3 );
+	}
+
+	/**
+	 * Is this request for one of CheckoutChief's URLs?
+	 */
+	public static function is_own_request(): bool {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? rawurldecode( (string) wp_unslash( $_SERVER['REQUEST_URI'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only match.
+		foreach ( array( '/checkoutchief/v1/', 'rest_route=/checkoutchief/', '/.well-known/oauth-', '/.well-known/openid-configuration', '/checkoutchief/authorize', '/checkoutchief/approve' ) as $needle ) {
+			if ( false !== strpos( $uri, $needle ) ) {
+				return true;
+			}
+		}
+		// Older AI apps that ignore the discovery documents and call /authorize or /token at the site root.
+		$path = rtrim( (string) wp_parse_url( $uri, PHP_URL_PATH ), '/' );
+		return in_array( $path, array( '/authorize', '/token' ), true );
+	}
+
+	/**
+	 * Copies the Authorization header into $_SERVER when the web server hid it from PHP.
+	 */
+	private static function recover_authorization_header(): void {
+		if ( ! empty( $_SERVER['HTTP_AUTHORIZATION'] ) ) {
+			self::$auth_source = 'HTTP_AUTHORIZATION';
+			return;
+		}
+		if ( ! empty( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ) {
+			$_SERVER['HTTP_AUTHORIZATION'] = $_SERVER['REDIRECT_HTTP_AUTHORIZATION']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- copied as-is, validated where used.
+			self::$auth_source             = 'REDIRECT_HTTP_AUTHORIZATION';
+			return;
+		}
+		$headers = array();
+		if ( function_exists( 'getallheaders' ) ) {
+			$headers = (array) getallheaders();
+		} elseif ( function_exists( 'apache_request_headers' ) ) {
+			$headers = (array) apache_request_headers();
+		}
+		foreach ( $headers as $name => $value ) {
+			if ( 'authorization' === strtolower( (string) $name ) && '' !== (string) $value ) {
+				$_SERVER['HTTP_AUTHORIZATION'] = (string) $value;
+				self::$auth_source             = 'getallheaders';
+				return;
+			}
+		}
+	}
+
+	public static function auth_source(): string {
+		return self::$auth_source;
+	}
+
+	/**
+	 * Drops anything printed before the REST API sends our JSON. Only touches the buffer we opened.
+	 *
+	 * @param mixed $served Passed through unchanged.
+	 * @return mixed
+	 */
+	public static function discard_stray_output( $served ) {
+		if ( self::$buffer_level > 0 && ob_get_level() === self::$buffer_level ) {
+			ob_clean();
+		}
+		return $served;
+	}
+
+	/**
+	 * @param \WP_REST_Response $response
+	 * @param \WP_REST_Server   $server
+	 * @param \WP_REST_Request  $request
+	 * @return \WP_REST_Response
+	 */
+	public static function no_store_headers( $response, $server, $request ) {
+		if ( $response instanceof \WP_REST_Response && 0 === strpos( (string) $request->get_route(), '/checkoutchief/' ) ) {
+			$response->header( 'Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0' );
+			$response->header( 'X-LiteSpeed-Cache-Control', 'no-cache' );
+		}
+		return $response;
+	}
+}

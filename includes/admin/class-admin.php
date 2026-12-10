@@ -10,6 +10,7 @@ namespace CheckoutChief\Admin;
 
 use CheckoutChief\Approvals;
 use CheckoutChief\Audit_Log;
+use CheckoutChief\Diagnostics;
 use CheckoutChief\Oauth\Oauth_Server;
 use CheckoutChief\Plugin;
 use CheckoutChief\Settings;
@@ -37,6 +38,7 @@ final class Admin {
 		add_filter( 'admin_body_class', array( $this, 'body_class' ) );
 		add_action( 'admin_post_checkoutchief_revoke', array( $this, 'handle_revoke' ) );
 		add_action( 'admin_post_checkoutchief_undo', array( $this, 'handle_undo' ) );
+		add_action( 'admin_post_checkoutchief_diagnose', array( $this, 'handle_diagnose' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( CHECKOUTCHIEF_FILE ), array( $this, 'action_links' ) );
 	}
 
@@ -145,6 +147,16 @@ final class Admin {
 
 		$result = Audit_Log::undo( $id );
 		wp_safe_redirect( self::url( 'activity', array( 'cc_msg' => is_wp_error( $result ) ? 'undo_failed' : 'undone' ) ) );
+		exit;
+	}
+
+	public function handle_diagnose(): void {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'checkoutchief' ), 403 );
+		}
+		check_admin_referer( 'checkoutchief_diagnose' );
+		Diagnostics::run();
+		wp_safe_redirect( self::url( 'overview' ) . '#cc-check' );
 		exit;
 	}
 
@@ -280,6 +292,8 @@ final class Admin {
 			</div>
 		</section>
 
+		<?php $this->render_check(); ?>
+
 		<div class="cc-stats">
 			<?php
 			$this->stat( __( 'Connected apps', 'checkoutchief' ), $apps );
@@ -315,6 +329,60 @@ final class Admin {
 		</div>
 		<?php
 		$this->close();
+	}
+
+	private function render_check(): void {
+		$last   = Diagnostics::last();
+		$badges = array(
+			Diagnostics::PASS => array( 'cc-badge--success', __( 'OK', 'checkoutchief' ) ),
+			Diagnostics::WARN => array( 'cc-badge--warning', __( 'Check', 'checkoutchief' ) ),
+			Diagnostics::FAIL => array( 'cc-badge--danger', __( 'Problem', 'checkoutchief' ) ),
+		);
+		?>
+		<section class="cc-card" id="cc-check">
+			<div class="cc-card__header" style="display:flex;justify-content:space-between;align-items:center;gap:16px">
+				<div>
+					<h2><?php esc_html_e( 'Connection check', 'checkoutchief' ); ?></h2>
+					<p>
+						<?php
+						if ( $last ) {
+							/* translators: %s: time ago */
+							echo esc_html( sprintf( __( 'Last run %s ago. Tests the usual reasons AI apps cannot connect.', 'checkoutchief' ), human_time_diff( (int) $last['time'] ) ) );
+						} else {
+							esc_html_e( 'Tests the usual reasons AI apps cannot connect: blocked addresses, hidden sign-in headers, caching and more.', 'checkoutchief' );
+						}
+						?>
+					</p>
+				</div>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="checkoutchief_diagnose" />
+					<?php wp_nonce_field( 'checkoutchief_diagnose' ); ?>
+					<button type="submit" class="cc-btn"><?php echo $last ? esc_html__( 'Run again', 'checkoutchief' ) : esc_html__( 'Run check', 'checkoutchief' ); ?></button>
+				</form>
+			</div>
+			<?php if ( $last ) : ?>
+				<div class="cc-card__body" style="padding:0">
+					<table class="cc-table">
+						<tbody>
+						<?php foreach ( (array) $last['checks'] as $check ) : ?>
+							<?php $badge = $badges[ $check['status'] ] ?? $badges[ Diagnostics::WARN ]; ?>
+							<tr>
+								<td style="width:96px"><span class="cc-badge <?php echo esc_attr( $badge[0] ); ?>"><?php echo esc_html( $badge[1] ); ?></span></td>
+								<td>
+									<span class="cc-cell-strong"><?php echo esc_html( $check['label'] ); ?></span>
+									<span class="cc-cell-sub" style="color:var(--cc-text-secondary)"><?php echo esc_html( $check['message'] ); ?></span>
+									<?php if ( ! empty( $check['fix'] ) && Diagnostics::PASS !== $check['status'] ) : ?>
+										<span class="cc-cell-sub"><?php echo esc_html__( 'Fix:', 'checkoutchief' ) . ' ' . esc_html( $check['fix'] ); ?></span>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			<?php endif; ?>
+		</section>
+		<?php
 	}
 
 	private function stat( string $label, int $value ): void {

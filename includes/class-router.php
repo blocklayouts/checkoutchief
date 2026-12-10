@@ -33,6 +33,7 @@ final class Router {
 
 	public function route_discovery(): void {
 		$path = self::request_path();
+		$this->route_root_fallback( $path );
 		if ( ! str_contains( $path, '/.well-known/' ) ) {
 			return;
 		}
@@ -61,6 +62,37 @@ final class Router {
 		if ( in_array( $path, $pr_paths, true ) ) {
 			Oauth_Server::send_json( Oauth_Server::protected_resource_metadata() );
 		}
+	}
+
+	/**
+	 * Some AI apps ignore the discovery documents and call /authorize and /token at the site root.
+	 * Answer those only for clients registered with CheckoutChief (client IDs start with cc_), so
+	 * other OAuth plugins on the same site keep working.
+	 */
+	private function route_root_fallback( string $path ): void {
+		$home   = untrailingslashit( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) );
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+
+		// phpcs:disable WordPress.Security.NonceVerification -- OAuth requests carry their own proof (PKCE, client ID).
+		if ( $home . '/authorize' === $path && 'GET' === $method ) {
+			$client_id = isset( $_GET['client_id'] ) ? sanitize_text_field( wp_unslash( $_GET['client_id'] ) ) : '';
+			if ( str_starts_with( $client_id, 'cc_' ) && Oauth_Server::get_client( $client_id ) ) {
+				$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through to our own authorize page, which validates every parameter.
+				wp_safe_redirect( self::authorize_url() . ( '' !== $query ? '?' . $query : '' ), 302 );
+				exit;
+			}
+		}
+
+		if ( $home . '/token' === $path && 'POST' === $method ) {
+			$client_id = isset( $_POST['client_id'] ) ? sanitize_text_field( wp_unslash( $_POST['client_id'] ) ) : '';
+			if ( str_starts_with( $client_id, 'cc_' ) ) {
+				$request = new \WP_REST_Request( 'POST', '/' . Oauth_Server::REST_NAMESPACE . '/oauth/token' );
+				$request->set_body_params( wp_unslash( $_POST ) );
+				$response = ( new Oauth_Server() )->rest_token( $request );
+				Oauth_Server::send_json( (array) $response->get_data(), $response->get_status() );
+			}
+		}
+		// phpcs:enable
 	}
 
 	public function route_authorize(): void {

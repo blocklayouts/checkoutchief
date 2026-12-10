@@ -22,6 +22,14 @@ final class Mcp_Server {
 	const SUPPORTED_VERSIONS = array( '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05' );
 	const DEFAULT_VERSION    = '2025-06-18';
 
+	/** WordPress filters that choose how wp_die() ends a request. */
+	const DIE_FILTERS = array( 'wp_die_handler', 'wp_die_json_handler', 'wp_die_ajax_handler', 'wp_die_jsonp_handler', 'wp_die_xmlrpc_handler', 'wp_die_xml_handler' );
+
+	/** JSON-RPC id of the tool call in progress, for the fatal error handler. */
+	private static $call_id = null;
+	private static bool $in_call = false;
+	private static bool $shutdown_registered = false;
+
 	public function __construct( private Tool_Registry $tools ) {}
 
 	public function register(): void {
@@ -168,10 +176,33 @@ final class Mcp_Server {
 			'client_id' => (string) $token['client_id'],
 		);
 
+		// A tool (or a plugin hooked into WooCommerce) may call wp_die() or hit a fatal error.
+		// Turn both into a normal MCP tool error instead of an HTML page the AI app cannot read.
+		$die_handler = static function () {
+			return static function ( $message ) {
+				$text = is_wp_error( $message ) ? $message->get_error_message() : ( is_scalar( $message ) ? (string) $message : '' );
+				throw new \RuntimeException( trim( wp_strip_all_tags( $text ) ) ?: 'WordPress stopped the request.' );
+			};
+		};
+		foreach ( self::DIE_FILTERS as $filter ) {
+			add_filter( $filter, $die_handler, 999 );
+		}
+		self::$call_id = $id;
+		self::$in_call = true;
+		if ( ! self::$shutdown_registered ) {
+			register_shutdown_function( array( self::class, 'on_shutdown' ) );
+			self::$shutdown_registered = true;
+		}
+
 		try {
 			$output = $tool->run( $args, $ctx );
 		} catch ( \Throwable $e ) {
 			$output = new \WP_Error( 'checkoutchief_exception', $e->getMessage() );
+		} finally {
+			self::$in_call = false;
+			foreach ( self::DIE_FILTERS as $filter ) {
+				remove_filter( $filter, $die_handler, 999 );
+			}
 		}
 
 		if ( is_wp_error( $output ) ) {
@@ -195,6 +226,40 @@ final class Mcp_Server {
 				),
 				'structuredContent' => (object) $output,
 				'isError'           => false,
+			)
+		);
+	}
+
+	/**
+	 * If a fatal PHP error ended the request during a tool call, answer with a JSON-RPC tool error
+	 * instead of a blank or HTML response. The full error stays in the site's PHP error log.
+	 */
+	public static function on_shutdown(): void {
+		$error = error_get_last();
+		if ( ! self::$in_call || ! $error || ! ( $error['type'] & ( E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR ) ) ) {
+			return;
+		}
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
+		if ( ! headers_sent() ) {
+			status_header( 200 );
+			header( 'Content-Type: application/json; charset=utf-8' );
+			header( 'Cache-Control: no-store' );
+		}
+		echo wp_json_encode(
+			array(
+				'jsonrpc' => '2.0',
+				'id'      => self::$call_id,
+				'result'  => array(
+					'content' => array(
+						array(
+							'type' => 'text',
+							'text' => 'A PHP error on the store stopped this tool. Nothing more was done. The store owner can find the details in the PHP error log.',
+						),
+					),
+					'isError' => true,
+				),
 			)
 		);
 	}

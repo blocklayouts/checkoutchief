@@ -43,6 +43,9 @@ spl_autoload_register(
 	}
 );
 
+// Protect our own endpoints from stray output, hidden auth headers and page caches. Must run early.
+\CheckoutChief\Request_Guard::boot();
+
 register_activation_hook( __FILE__, array( \CheckoutChief\Install::class, 'activate' ) );
 register_deactivation_hook( __FILE__, array( \CheckoutChief\Install::class, 'deactivate' ) );
 

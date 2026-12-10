@@ -39,6 +39,7 @@ final class Plugin {
 		( new Oauth_Server() )->register();
 		( new Mcp_Server( $this->tools() ) )->register();
 		( new Abilities( $this->tools() ) )->register();
+		( new Diagnostics() )->register();
 		Audit_Log::register_cleanup();
 
 		if ( is_admin() ) {

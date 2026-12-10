@@ -270,7 +270,7 @@ final class Diagnostics {
 		return array_merge(
 			array(
 				'timeout'   => self::TIMEOUT,
-				'sslverify' => (bool) apply_filters( 'https_local_ssl_verify', false ),
+				'sslverify' => (bool) apply_filters( 'https_local_ssl_verify', false ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter, used the same way as Site Health loopback checks.
 				'headers'   => array(),
 			),
 			$extra

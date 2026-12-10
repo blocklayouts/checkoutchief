@@ -35,6 +35,9 @@ final class Search_Customers extends Tool {
 		);
 	}
 
+	/**
+	 * @return array
+	 */
 	protected function execute( array $args, array $ctx ) {
 		$query = array(
 			'role'    => 'customer',

@@ -17,6 +17,8 @@ use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- CheckoutChief's own tables (tokens, approvals, activity log). Results must be fresh; caching auth data would be unsafe.
+
 final class Mcp_Server {
 
 	const SUPPORTED_VERSIONS = array( '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05' );
@@ -83,6 +85,9 @@ final class Mcp_Server {
 
 		// Older clients may batch messages; answer each request in the batch.
 		if ( array_is_list( $message ) ) {
+			if ( count( $message ) > 20 ) {
+				return new WP_REST_Response( $this->error( null, -32600, 'Too many messages in one batch (at most 20).' ), 400 );
+			}
 			$replies = array();
 			foreach ( $message as $m ) {
 				if ( is_array( $m ) ) {
@@ -361,7 +366,7 @@ final class Mcp_Server {
 		$die_handler = static function () {
 			return static function ( $message ) {
 				$text = is_wp_error( $message ) ? $message->get_error_message() : ( is_scalar( $message ) ? (string) $message : '' );
-				throw new \RuntimeException( trim( wp_strip_all_tags( $text ) ) ?: 'WordPress stopped the request.' );
+				throw new \RuntimeException( esc_html( trim( wp_strip_all_tags( $text ) ) ?: 'WordPress stopped the request.' ) );
 			};
 		};
 		foreach ( self::DIE_FILTERS as $filter ) {

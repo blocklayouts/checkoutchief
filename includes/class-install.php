@@ -9,6 +9,8 @@ namespace CheckoutChief;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- CheckoutChief's own tables (tokens, approvals, activity log). Results must be fresh; caching auth data would be unsafe.
+
 final class Install {
 
 	const DB_VERSION        = '3';

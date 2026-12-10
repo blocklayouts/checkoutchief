@@ -126,6 +126,9 @@ final class Update_Product extends Write_Tool {
 		);
 	}
 
+	/**
+	 * @return array
+	 */
 	protected function apply( array $plan, array $args, array $ctx ) {
 		$product = wc_get_product( $plan['object_id'] );
 		Product_Fields::apply( $product, array_map( static fn( $c ) => $c['to'], $plan['changes'] ) );

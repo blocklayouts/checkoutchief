@@ -114,8 +114,9 @@ abstract class Tool {
 				}
 				continue;
 			}
-			$value = $args[ $key ];
-			$type  = (array) ( $schema['type'] ?? 'string' );
+			$value     = $args[ $key ];
+			$type      = (array) ( $schema['type'] ?? 'string' );
+			$text_like = is_string( $value ) || is_int( $value ) || is_float( $value ); // Numbers are accepted for text fields.
 
 			if ( in_array( 'integer', $type, true ) && is_numeric( $value ) && (int) $value == $value ) { // phpcs:ignore Universal.Operators.StrictComparisons
 				$value = (int) $value;
@@ -123,7 +124,7 @@ abstract class Tool {
 				$value = $value + 0;
 			} elseif ( in_array( 'boolean', $type, true ) && ( is_bool( $value ) || in_array( $value, array( 'true', 'false', 0, 1, '0', '1' ), true ) ) ) {
 				$value = filter_var( $value, FILTER_VALIDATE_BOOLEAN );
-			} elseif ( in_array( 'string', $type, true ) && ( is_string( $value ) || is_numeric( $value ) ) ) {
+			} elseif ( in_array( 'string', $type, true ) && $text_like ) {
 				$value = sanitize_text_field( (string) $value );
 			} elseif ( in_array( 'array', $type, true ) && is_array( $value ) ) {
 				$value = array_map( static fn( $v ) => is_scalar( $v ) ? sanitize_text_field( (string) $v ) : '', array_values( $value ) );

@@ -17,6 +17,8 @@ use CheckoutChief\Tools\Write_Tool;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- CheckoutChief's own tables (tokens, approvals, activity log). Results must be fresh; caching auth data would be unsafe.
+
 final class Approvals {
 
 	const TTL         = 30 * MINUTE_IN_SECONDS; // How long a request waits for a decision.
@@ -225,7 +227,7 @@ final class Approvals {
 		$row  = self::expire_if_due( $row );
 		$tool = Plugin::instance()->tools()->get( (string) $row['tool'] );
 
-		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && self::PENDING === $row['status'] ) {
+		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) && self::PENDING === $row['status'] ) {
 			check_admin_referer( 'checkoutchief_approve_' . $row['approval_id'] );
 			$row = isset( $_POST['approve'] ) && $tool instanceof Write_Tool ? self::approve( $row, $tool ) : self::deny( $row );
 		}
@@ -360,8 +362,7 @@ final class Approvals {
 	public static function pending( int $limit = 20 ): array {
 		global $wpdb;
 		$table = Install::table( 'approvals' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE status = %s AND expires_at > %s ORDER BY id DESC LIMIT %d", self::PENDING, gmdate( 'Y-m-d H:i:s' ), $limit ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE status = %s AND expires_at > %s ORDER BY id DESC LIMIT %d", $table, self::PENDING, gmdate( 'Y-m-d H:i:s' ), $limit ), ARRAY_A );
 		return array_map(
 			static function ( $row ) {
 				$row['preview_data'] = (array) json_decode( (string) $row['preview'], true );
@@ -374,8 +375,7 @@ final class Approvals {
 	public static function cleanup( int $days ): void {
 		global $wpdb;
 		$table = Install::table( 'approvals' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE created_at < %s", $table, gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ) );
 	}
 
 	/* ------------------------------------------------------------------
@@ -390,16 +390,14 @@ final class Approvals {
 	public static function find( string $approval_id ): ?array {
 		global $wpdb;
 		$table = Install::table( 'approvals' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE approval_id = %s", $approval_id ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE approval_id = %s", $table, $approval_id ), ARRAY_A );
 		return $row ?: null;
 	}
 
 	private static function latest( int $user_id, string $client_id, string $tool, string $hash ): ?array {
 		global $wpdb;
 		$table = Install::table( 'approvals' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d AND client_id = %s AND tool = %s AND args_hash = %s ORDER BY id DESC LIMIT 1", $user_id, $client_id, $tool, $hash ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE user_id = %d AND client_id = %s AND tool = %s AND args_hash = %s ORDER BY id DESC LIMIT 1", $table, $user_id, $client_id, $tool, $hash ), ARRAY_A );
 		return $row ?: null;
 	}
 

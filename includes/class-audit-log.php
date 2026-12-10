@@ -9,6 +9,8 @@ namespace CheckoutChief;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- CheckoutChief's own tables (tokens, approvals, activity log). Results must be fresh; caching auth data would be unsafe.
+
 final class Audit_Log {
 
 	const CLEANUP_HOOK = 'checkoutchief_log_cleanup';
@@ -57,10 +59,8 @@ final class Audit_Log {
 		global $wpdb;
 		$table  = Install::table( 'log' );
 		$offset = max( 0, ( $page - 1 ) * $per_page );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is internal.
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} ORDER BY id DESC LIMIT %d OFFSET %d", $per_page, $offset ), ARRAY_A );
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
-		// phpcs:enable
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i ORDER BY id DESC LIMIT %d OFFSET %d", $table, $per_page, $offset ), ARRAY_A );
+		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i", $table ) );
 		return array(
 			'rows'  => $rows ?: array(),
 			'total' => $total,
@@ -75,13 +75,13 @@ final class Audit_Log {
 		$table = Install::table( 'log' );
 		$since = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$actions = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE created_at >= %s AND client_id <> ''", $since ) );
+		$actions = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE created_at >= %s AND client_id <> ''", $table, $since ) );
 		$changes = 0;
 		if ( $write_tools ) {
 			$in      = implode( ',', array_fill( 0, count( $write_tools ), '%s' ) );
-			$changes = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE created_at >= %s AND status IN ('ok','undone') AND tool IN ({$in})", array_merge( array( $since ), $write_tools ) ) );
+			$changes = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE created_at >= %s AND status IN ('ok','undone') AND tool IN ({$in})", $table, array_merge( array( $table, $since ), $write_tools ) ) );
 		}
-		// phpcs:enable
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return array(
 			'actions' => $actions,
 			'changes' => $changes,
@@ -91,8 +91,7 @@ final class Audit_Log {
 	public static function get( int $id ): ?array {
 		global $wpdb;
 		$table = Install::table( 'log' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE id = %d", $table, $id ), ARRAY_A );
 		return $row ?: null;
 	}
 
@@ -167,13 +166,15 @@ final class Audit_Log {
 		global $wpdb;
 		$days  = (int) Settings::get( 'log_retention_days' );
 		$table = Install::table( 'log' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE created_at < %s", $table, gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ) ) );
 
 		$tokens = Install::table( 'tokens' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$tokens} WHERE expires_at < %s", gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE expires_at < %s", $tokens, gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ) ) );
 
 		Approvals::cleanup( $days );
+
+		// App registrations with no live tokens, older than 30 days.
+		$clients = Install::table( 'clients' );
+		$wpdb->query( $wpdb->prepare( "DELETE c FROM %i c LEFT JOIN %i t ON t.client_id = c.client_id WHERE t.id IS NULL AND c.created_at < %s", $clients, $tokens, gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS ) ) );
 	}
 }

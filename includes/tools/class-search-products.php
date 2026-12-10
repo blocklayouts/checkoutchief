@@ -57,6 +57,9 @@ final class Search_Products extends Tool {
 		);
 	}
 
+	/**
+	 * @return array
+	 */
 	protected function execute( array $args, array $ctx ) {
 		$query = array(
 			'status'   => 'any' === $args['status'] ? array( 'publish', 'draft', 'pending', 'private' ) : $args['status'],

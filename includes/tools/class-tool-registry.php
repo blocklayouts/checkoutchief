@@ -35,7 +35,7 @@ final class Tool_Registry {
 			/**
 			 * Filters the tools CheckoutChief exposes to AI apps.
 			 *
-			 * @param Tool[] $list
+			 * @param array $list Tools. Entries that are not Tool objects are ignored.
 			 */
 			$list = apply_filters( 'checkoutchief_tools', $list );
 

@@ -5,10 +5,8 @@
  * Runs as soon as the plugin file loads, before other plugins, and only for CheckoutChief
  * URLs (MCP and OAuth endpoints, discovery documents, consent and approval pages):
  *
- * - Hides PHP notices from the response, so notices printed by other plugins cannot corrupt
- *   the JSON an AI app reads. Errors are still logged.
- * - Throws away stray output (blank lines, BOMs, debug echoes from other plugins) before the
- *   REST API sends our JSON.
+ * - Throws away stray output (PHP notices, blank lines, BOMs, debug echoes from other plugins)
+ *   before the REST API sends our JSON, so it cannot corrupt what an AI app reads.
  * - Recovers the Authorization header on hosts that hide it from PHP (common with Apache + CGI).
  * - Tells page caches never to cache these responses.
  *
@@ -32,15 +30,22 @@ final class Request_Guard {
 			return;
 		}
 
-		@ini_set( 'display_errors', '0' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.IniSet.display_errors_Disallowed -- Request-scoped: keeps other plugins' notices out of our JSON. Logging is unaffected.
 
 		self::recover_authorization_header();
 
-		foreach ( array( 'DONOTCACHEPAGE', 'DONOTCACHEDB', 'DONOTCACHEOBJECT' ) as $constant ) {
-			if ( ! defined( $constant ) ) {
-				define( $constant, true );
-			}
+		// Standard "do not cache" signals read by WP Super Cache, W3 Total Cache, WP Rocket and others.
+		// They must keep these exact names, so they cannot carry our prefix.
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
 		}
+		if ( ! defined( 'DONOTCACHEDB' ) ) {
+			define( 'DONOTCACHEDB', true );
+		}
+		if ( ! defined( 'DONOTCACHEOBJECT' ) ) {
+			define( 'DONOTCACHEOBJECT', true );
+		}
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
 
 		ob_start();
 		self::$buffer_level = ob_get_level();
@@ -109,10 +114,10 @@ final class Request_Guard {
 	}
 
 	/**
-	 * @param \WP_REST_Response $response
-	 * @param \WP_REST_Server   $server
-	 * @param \WP_REST_Request  $request
-	 * @return \WP_REST_Response
+	 * @param mixed            $response Usually a WP_REST_Response, but other plugins can change it.
+	 * @param \WP_REST_Server  $server
+	 * @param \WP_REST_Request $request
+	 * @return mixed
 	 */
 	public static function no_store_headers( $response, $server, $request ) {
 		if ( $response instanceof \WP_REST_Response && 0 === strpos( (string) $request->get_route(), '/checkoutchief/' ) ) {

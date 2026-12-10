@@ -92,7 +92,7 @@ final class Router {
 				Oauth_Server::send_json( (array) $response->get_data(), $response->get_status() );
 			}
 		}
-		// phpcs:enable
+		// phpcs:enable WordPress.Security.NonceVerification
 	}
 
 	public function route_authorize(): void {

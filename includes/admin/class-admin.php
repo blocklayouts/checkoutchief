@@ -78,7 +78,7 @@ final class Admin {
 			return;
 		}
 		wp_enqueue_style( 'checkoutchief-admin', CHECKOUTCHIEF_URL . 'assets/css/checkoutchief-admin.css', array(), CHECKOUTCHIEF_VERSION );
-		wp_register_script( 'checkoutchief-admin', '', array(), CHECKOUTCHIEF_VERSION, true );
+		wp_register_script( 'checkoutchief-admin', false, array(), CHECKOUTCHIEF_VERSION, true ); // Inline script only.
 		wp_enqueue_script( 'checkoutchief-admin' );
 		wp_add_inline_script(
 			'checkoutchief-admin',
@@ -238,7 +238,7 @@ final class Admin {
 		if ( isset( $_GET['settings-updated'] ) ) {
 			$msg = 'saved';
 		}
-		// phpcs:enable
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		$messages = array(
 			'revoked'     => array( 'success', __( 'The app was disconnected. It can no longer reach your store.', 'checkoutchief' ) ),
 			'undone'      => array( 'success', __( 'The change was undone.', 'checkoutchief' ) ),

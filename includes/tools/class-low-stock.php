@@ -7,6 +7,8 @@ namespace CheckoutChief\Tools;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- Reads WooCommerce's product lookup table, which has no API for a stock threshold query. Results must be current.
+
 final class Low_Stock extends Tool {
 
 	public function name(): string {
@@ -32,6 +34,9 @@ final class Low_Stock extends Tool {
 		);
 	}
 
+	/**
+	 * @return array
+	 */
 	protected function execute( array $args, array $ctx ) {
 		global $wpdb;
 		$threshold = $args['threshold'] ?? (int) get_option( 'woocommerce_notify_low_stock_amount', 2 );

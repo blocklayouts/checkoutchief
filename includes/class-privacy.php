@@ -41,7 +41,7 @@ final class Privacy {
 	 */
 	public static function address( array $address ): array {
 		if ( self::sharing_enabled() ) {
-			return array_filter( $address, static fn( $v ) => '' !== $v && null !== $v );
+			return array_filter( $address, static fn( $v ) => '' !== (string) $v );
 		}
 		return array_filter(
 			array(
@@ -51,7 +51,7 @@ final class Privacy {
 				'state'      => $address['state'] ?? '',
 				'country'    => $address['country'] ?? '',
 			),
-			static fn( $v ) => '' !== $v && null !== $v
+			static fn( $v ) => '' !== (string) $v
 		);
 	}
 }

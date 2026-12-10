@@ -16,6 +16,8 @@ use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- CheckoutChief's own tables (tokens, approvals, activity log). Results must be fresh; caching auth data would be unsafe.
+
 final class Oauth_Server {
 
 	const REST_NAMESPACE = 'checkoutchief/v1';
@@ -208,10 +210,10 @@ final class Oauth_Server {
 
 		if ( 'authorization_code' === $grant_type ) {
 			$row = self::find_token( (string) ( $params['code'] ?? '' ), 'code' );
-			if ( ! $row || $row['client_id'] !== $client_id ) {
+			// Codes are single use: claim it atomically, so two requests at the same moment cannot both redeem it.
+			if ( ! $row || $row['client_id'] !== $client_id || ! self::revoke_row( (int) $row['id'] ) ) {
 				return self::oauth_error( 'invalid_grant', 'The authorization code is invalid or expired.' );
 			}
-			self::revoke_row( (int) $row['id'] ); // Codes are single use.
 
 			if ( (string) ( $params['redirect_uri'] ?? '' ) !== (string) $row['redirect_uri'] ) {
 				return self::oauth_error( 'invalid_grant', 'redirect_uri does not match the authorization request.' );
@@ -232,7 +234,10 @@ final class Oauth_Server {
 			if ( ! $user || ! user_can( $user, self::REQUIRED_CAP ) ) {
 				return self::oauth_error( 'invalid_grant', 'The user no longer has access to this store.' );
 			}
-			self::revoke_row( (int) $row['id'] ); // Refresh token rotation.
+			// Refresh token rotation, claimed atomically like codes.
+			if ( ! self::revoke_row( (int) $row['id'] ) ) {
+				return self::oauth_error( 'invalid_grant', 'The refresh token is invalid or expired.' );
+			}
 			return self::token_response( self::issue_tokens( $client_id, (int) $row['user_id'], (string) $row['scope'], $row['resource'] ) );
 		}
 
@@ -266,9 +271,9 @@ final class Oauth_Server {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- OAuth parameters arrive in the query string.
 		$q = array();
 		foreach ( array( 'response_type', 'client_id', 'redirect_uri', 'state', 'scope', 'code_challenge', 'code_challenge_method', 'resource' ) as $key ) {
-			$q[ $key ] = isset( $_GET[ $key ] ) ? (string) wp_unslash( $_GET[ $key ] ) : '';
+			$q[ $key ] = isset( $_GET[ $key ] ) ? (string) wp_unslash( $_GET[ $key ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Must stay byte-exact (sanitizing corrupts %-encoded redirect URIs). Each value is compared exactly against stored values or checked against a strict format below, and only ever output escaped or URL-encoded.
 		}
-		// phpcs:enable
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$client = self::get_client( $q['client_id'] );
 		if ( ! $client ) {
@@ -282,7 +287,7 @@ final class Oauth_Server {
 		if ( 'code' !== $q['response_type'] ) {
 			$this->redirect_with( $q['redirect_uri'], array( 'error' => 'unsupported_response_type', 'state' => $q['state'] ) );
 		}
-		if ( '' === $q['code_challenge'] || 'S256' !== $q['code_challenge_method'] ) {
+		if ( ! preg_match( '/^[A-Za-z0-9_-]{43}$/', $q['code_challenge'] ) || 'S256' !== $q['code_challenge_method'] ) {
 			$this->redirect_with( $q['redirect_uri'], array( 'error' => 'invalid_request', 'error_description' => 'PKCE with S256 is required.', 'state' => $q['state'] ) );
 		}
 
@@ -293,7 +298,7 @@ final class Oauth_Server {
 			$this->render_error( __( 'Only Shop Managers and Administrators can connect AI apps to this store.', 'checkoutchief' ) );
 		}
 
-		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) {
 			check_admin_referer( 'checkoutchief_authorize_' . $q['client_id'] );
 
 			if ( ! isset( $_POST['approve'] ) ) {
@@ -308,11 +313,33 @@ final class Oauth_Server {
 			$this->redirect_with( $q['redirect_uri'], array( 'code' => $code, 'state' => $q['state'] ) );
 		}
 
-		$this->render_consent( $client, in_array( self::SCOPE_WRITE, explode( ' ', $q['scope'] ), true ) || '' === $q['scope'] );
+		$this->render_consent( $client, in_array( self::SCOPE_WRITE, explode( ' ', $q['scope'] ), true ) || '' === $q['scope'], $q['redirect_uri'] );
 	}
 
-	private function render_consent( array $client, bool $suggest_write ): void {
-		$user = wp_get_current_user();
+	/**
+	 * Hosts of AI apps people commonly connect. Anyone can register an app and pick its name,
+	 * so the consent page shows where approval sends you and warns when it is not one of these.
+	 */
+	private static function is_known_redirect( string $redirect_uri ): bool {
+		$parts = wp_parse_url( $redirect_uri );
+		$host  = strtolower( (string) ( $parts['host'] ?? '' ) );
+		if ( in_array( $host, array( 'localhost', '127.0.0.1', '[::1]' ), true ) ) {
+			return true; // An app on this computer (Claude Desktop, Claude Code, Cursor and similar).
+		}
+		$known = (array) apply_filters( 'checkoutchief_known_app_hosts', array( 'claude.ai', 'claude.com', 'anthropic.com', 'chatgpt.com', 'openai.com' ) );
+		foreach ( $known as $domain ) {
+			if ( $host === $domain || str_ends_with( $host, '.' . $domain ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function render_consent( array $client, bool $suggest_write, string $redirect_uri ): void {
+		$user        = wp_get_current_user();
+		$parts       = wp_parse_url( $redirect_uri );
+		$destination = ! empty( $parts['host'] ) ? (string) $parts['host'] : (string) ( $parts['scheme'] ?? '' ) . '://';
+		$known       = self::is_known_redirect( $redirect_uri );
 		$this->page_header( __( 'Connect an AI app', 'checkoutchief' ) );
 		?>
 		<h1><?php esc_html_e( 'Connect an AI app to your store', 'checkoutchief' ); ?></h1>
@@ -326,6 +353,17 @@ final class Oauth_Server {
 			);
 			?>
 		</p>
+		<?php if ( ! $known ) : ?>
+			<div class="status warn">
+				<?php
+				printf(
+					/* translators: %s: web address the app sends you to */
+					esc_html__( 'This app is not a known AI app: approving sends you to %s. Only continue if you added this connector yourself just now.', 'checkoutchief' ),
+					'<strong>' . esc_html( $destination ) . '</strong>'
+				);
+				?>
+			</div>
+		<?php endif; ?>
 		<form method="post">
 			<?php wp_nonce_field( 'checkoutchief_authorize_' . $client['client_id'] ); ?>
 			<label class="perm locked">
@@ -346,6 +384,14 @@ final class Oauth_Server {
 					esc_html__( 'The app will act as %s. You can disconnect it any time.', 'checkoutchief' ),
 					'<strong>' . esc_html( $user->display_name ) . '</strong>'
 				);
+				if ( $known ) {
+					echo ' ';
+					printf(
+						/* translators: %s: web address the app sends you to */
+						esc_html__( 'After approving, you go back to %s.', 'checkoutchief' ),
+						'<strong>' . esc_html( $destination ) . '</strong>'
+					);
+				}
 				?>
 			</p>
 			<div class="actions">
@@ -392,8 +438,7 @@ final class Oauth_Server {
 			return null;
 		}
 		$table = Install::table( 'clients' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE client_id = %s", $client_id ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM %i WHERE client_id = %s", $table, $client_id ), ARRAY_A );
 		return $row ?: null;
 	}
 
@@ -446,10 +491,10 @@ final class Oauth_Server {
 			return null;
 		}
 		$table = Install::table( 'tokens' );
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE token_hash = %s AND type = %s AND revoked = 0 AND expires_at > %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT * FROM %i WHERE token_hash = %s AND type = %s AND revoked = 0 AND expires_at > %s",
+				$table,
 				hash( 'sha256', $token ),
 				$type,
 				gmdate( 'Y-m-d H:i:s' )
@@ -459,9 +504,21 @@ final class Oauth_Server {
 		return $row ?: null;
 	}
 
-	private static function revoke_row( int $id ): void {
+	/**
+	 * Revokes a token row. Returns true only for the one call that actually revoked it.
+	 */
+	private static function revoke_row( int $id ): bool {
 		global $wpdb;
-		$wpdb->update( Install::table( 'tokens' ), array( 'revoked' => 1 ), array( 'id' => $id ), array( '%d' ), array( '%d' ) );
+		return 1 === (int) $wpdb->update(
+			Install::table( 'tokens' ),
+			array( 'revoked' => 1 ),
+			array(
+				'id'      => $id,
+				'revoked' => 0,
+			),
+			array( '%d' ),
+			array( '%d', '%d' )
+		);
 	}
 
 	/**
@@ -479,19 +536,19 @@ final class Oauth_Server {
 		global $wpdb;
 		$tokens  = Install::table( 'tokens' );
 		$clients = Install::table( 'clients' );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT t.client_id, t.user_id, MAX(t.scope) AS scope, MIN(t.created_at) AS created_at, MAX(t.last_used_at) AS last_used_at, c.client_name
-				FROM {$tokens} t LEFT JOIN {$clients} c ON c.client_id = t.client_id
+				FROM %i t LEFT JOIN %i c ON c.client_id = t.client_id
 				WHERE t.type IN ('access','refresh') AND t.revoked = 0 AND t.expires_at > %s
 				GROUP BY t.client_id, t.user_id, c.client_name
 				ORDER BY last_used_at DESC",
+				$tokens,
+				$clients,
 				gmdate( 'Y-m-d H:i:s' )
 			),
 			ARRAY_A
 		);
-		// phpcs:enable
 		return $rows ?: array();
 	}
 

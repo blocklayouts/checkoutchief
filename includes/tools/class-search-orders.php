@@ -48,6 +48,9 @@ final class Search_Orders extends Tool {
 		);
 	}
 
+	/**
+	 * @return array
+	 */
 	protected function execute( array $args, array $ctx ) {
 		$query = array(
 			'type'     => 'shop_order',

@@ -93,6 +93,9 @@ final class Update_Order_Status extends Write_Tool {
 		);
 	}
 
+	/**
+	 * @return array
+	 */
 	protected function apply( array $plan, array $args, array $ctx ) {
 		$order    = wc_get_order( $plan['object_id'] );
 		$previous = $order->get_status();

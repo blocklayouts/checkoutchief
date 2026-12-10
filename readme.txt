@@ -4,35 +4,111 @@ Tags: woocommerce, ai, mcp, claude, chatgpt
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
+Requires Plugins: woocommerce
 Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Run your WooCommerce store from Claude, ChatGPT and other AI apps, with guardrails.
+Run your WooCommerce store from Claude, ChatGPT and other AI apps. Every change waits for your approval, and you can undo it.
 
 == Description ==
 
-CheckoutChief turns your WooCommerce store into an MCP server that AI apps can connect to in one click.
+CheckoutChief connects your WooCommerce store to AI apps such as Claude and ChatGPT. Ask about sales, stock, orders and customers in plain language, and let the AI prepare changes that you approve with one click.
 
-* **One-click connect.** Paste one address into Claude, ChatGPT or any MCP client, sign in and approve. No API keys or application passwords.
-* **Safe changes.** The AI shows you a preview before every change and asks first. Customer emails are never sent unless you ask.
-* **Activity log and undo.** See everything AI apps did in your store, and undo product and order status changes in one click.
-* **Privacy by default.** Customer emails and phone numbers are masked before they reach the AI.
-* **Read-only mode.** One switch blocks every change.
+It is built for store owners who want AI help without giving up control.
 
-Tools in this version: search products, product details, low stock report, search orders, order details, search customers, sales summary, update product, change order status, add order note.
+= One-click connect =
+
+Paste one address into your AI app, sign in to your store and approve. CheckoutChief is a complete MCP (Model Context Protocol) server with OAuth 2.1 sign-in, so there are no API keys or application passwords to copy. It works with Claude (web, desktop and mobile), ChatGPT, Claude Code, Cursor and other MCP clients.
+
+= You approve every change =
+
+The AI can never change your store on its own. When it wants to edit a product or an order, you see exactly what will change, from the old value to the new one, and approve or deny:
+
+* In AI apps that support interactive cards, an approval card appears right in the chat.
+* Everywhere else, you get a link to an approval page on your own site.
+
+Nothing changes until you approve. If the store changed after the AI asked, the request is refused instead of overwriting newer edits.
+
+= Activity log and undo =
+
+Every request from an AI app is logged: what it looked at, what it asked to change, and who approved it. Product changes and order status changes can be undone in one click.
+
+= Privacy by default =
+
+Customer emails and phone numbers are masked, and only name, city and country are shared, unless you choose otherwise. Order status changes never email your customers unless you ask for it.
+
+= Built for real hosting =
+
+A connection check finds the usual reasons AI apps cannot connect (hidden sign-in headers, blocked addresses, caching, missing https) and tells you how to fix each one.
+
+= Tools in this version =
+
+* Read: search products, product details, low stock report, search orders, order details, search customers, sales summary.
+* Change (with your approval): update a product (name, price, sale price, stock, status), change an order's status, add an order note.
+
+== Installation ==
+
+1. Install and activate WooCommerce.
+2. Install CheckoutChief from Plugins → Add New, or upload the plugin folder to `/wp-content/plugins/`, then activate it.
+3. Open CheckoutChief → Overview and copy your connector address.
+4. In your AI app, add a custom connector (also called an MCP server) and paste the address.
+5. Sign in to your store when asked, choose read only or read and change, and approve.
+
+Your site needs a public https address for web AI apps such as Claude.ai and ChatGPT. Run CheckoutChief → Overview → Connection check if an app cannot connect.
 
 == Frequently Asked Questions ==
 
-= Does my data go through a CheckoutChief server? =
+= Does my store data go through a CheckoutChief server? =
 
-No. The AI app talks directly to your store. CheckoutChief runs entirely inside your WordPress site.
+No. The AI app talks directly to your store. CheckoutChief runs entirely inside your WordPress site and does not send data to any CheckoutChief service.
 
-= Why can't Claude.ai reach my local site? =
+= What data does the AI app receive? =
 
-Web AI apps connect over the internet and need a public https address. For a local site, use a tunnel or a desktop client.
+Only what the AI asks for through the tools you allowed: products, orders, customers and sales summaries. Customer emails and phone numbers are masked unless you turn on Settings → Customer privacy → Share customer contact details. The data is then processed by the AI provider you chose (for example Anthropic or OpenAI) under their terms.
+
+= Can the AI change my store without asking? =
+
+No. Every change needs your approval in the approval card or on the approval page, while you are signed in to your store. You can also turn on read-only mode to block all changes.
+
+= Who can connect an AI app? =
+
+Only Shop Managers and Administrators. The AI app acts as the user who approved the connection and has the same permissions.
+
+= How do I disconnect an AI app? =
+
+Go to CheckoutChief → Connected apps and click Disconnect. Its access ends immediately.
+
+= Why can't Claude.ai or ChatGPT reach my site? =
+
+Web AI apps connect over the internet and need a public https address. Local development sites need a tunnel. Run the connection check on the Overview page for other causes.
+
+= Why do I get a link instead of an approval card? =
+
+Not every AI app can show interactive cards yet. The link works in every app and is just as safe.
+
+== Screenshots ==
+
+1. Overview: your connector address, a connection check and activity at a glance.
+2. Connecting an AI app: you choose read only, or read and change.
+3. The approval card in the chat: what will change, with Approve and Deny.
+4. The approval page on your site, for apps without cards.
+5. Activity log with undo.
+6. Settings: read-only mode, customer privacy and troubleshooting.
+
+== Privacy ==
+
+CheckoutChief stores, in your WordPress database:
+
+* Registered AI apps (name and sign-in return address).
+* Hashed access tokens for connected apps.
+* An activity log of AI requests and changes, kept for the number of days you choose (90 by default).
+* Change requests waiting for approval.
+* Optional: a troubleshooting log of AI app requests, only while you have it turned on.
+
+CheckoutChief does not send data to the plugin authors or to any third party. Data you request through an AI app is sent to that AI app's provider.
 
 == Changelog ==
 
 = 0.1.0 =
-* First development version.
+* First version: OAuth connect, 10 store tools, approval card and approval page, activity log with undo, connection check.

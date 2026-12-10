@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 final class Install {
 
-	const DB_VERSION        = '2';
+	const DB_VERSION        = '3';
 	const DB_VERSION_OPTION = 'checkoutchief_db_version';
 
 	public static function activate(): void {
@@ -113,6 +113,7 @@ final class Install {
 				status varchar(16) NOT NULL,
 				result longtext DEFAULT NULL,
 				log_id bigint(20) unsigned NOT NULL DEFAULT 0,
+				card_secret_hash char(64) DEFAULT NULL,
 				created_at datetime NOT NULL,
 				expires_at datetime NOT NULL,
 				decided_at datetime DEFAULT NULL,

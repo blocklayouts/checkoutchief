@@ -39,6 +39,7 @@ final class Admin {
 		add_action( 'admin_post_checkoutchief_revoke', array( $this, 'handle_revoke' ) );
 		add_action( 'admin_post_checkoutchief_undo', array( $this, 'handle_undo' ) );
 		add_action( 'admin_post_checkoutchief_diagnose', array( $this, 'handle_diagnose' ) );
+		add_action( 'admin_post_checkoutchief_clear_debug', array( $this, 'handle_clear_debug' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( CHECKOUTCHIEF_FILE ), array( $this, 'action_links' ) );
 	}
 
@@ -147,6 +148,16 @@ final class Admin {
 
 		$result = Audit_Log::undo( $id );
 		wp_safe_redirect( self::url( 'activity', array( 'cc_msg' => is_wp_error( $result ) ? 'undo_failed' : 'undone' ) ) );
+		exit;
+	}
+
+	public function handle_clear_debug(): void {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'checkoutchief' ), 403 );
+		}
+		check_admin_referer( 'checkoutchief_clear_debug' );
+		\CheckoutChief\Debug_Log::clear();
+		wp_safe_redirect( self::url( 'apps' ) . '#cc-debug' );
 		exit;
 	}
 
@@ -403,6 +414,7 @@ final class Admin {
 
 		if ( ! $connections ) {
 			$this->empty_state( 'plug', __( 'No AI apps connected yet', 'checkoutchief' ), __( 'Copy your connector address into Claude, ChatGPT or another AI app to get started.', 'checkoutchief' ), __( 'Connect an app', 'checkoutchief' ), self::url() );
+			$this->render_debug_log();
 			$this->close();
 			return;
 		}
@@ -414,6 +426,7 @@ final class Admin {
 						<th><?php esc_html_e( 'App', 'checkoutchief' ); ?></th>
 						<th><?php esc_html_e( 'Acts as', 'checkoutchief' ); ?></th>
 						<th><?php esc_html_e( 'Access', 'checkoutchief' ); ?></th>
+						<th><?php esc_html_e( 'Approval card', 'checkoutchief' ); ?></th>
 						<th><?php esc_html_e( 'Last used', 'checkoutchief' ); ?></th>
 						<th><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'checkoutchief' ); ?></span></th>
 					</tr></thead>
@@ -437,6 +450,21 @@ final class Admin {
 									<span class="cc-badge"><?php esc_html_e( 'Read only', 'checkoutchief' ); ?></span>
 								<?php endif; ?>
 							</td>
+							<td>
+								<?php
+								$seen = ( (array) get_option( 'checkoutchief_clients_seen', array() ) )[ $c['client_id'] ] ?? null;
+								if ( ! $seen ) {
+									echo '<span class="cc-secondary">' . esc_html__( 'Not known yet', 'checkoutchief' ) . '</span>';
+								} elseif ( ! empty( $seen['cards'] ) ) {
+									echo '<span class="cc-badge cc-badge--success">' . esc_html__( 'Supported', 'checkoutchief' ) . '</span>';
+								} else {
+									echo '<span class="cc-badge">' . esc_html__( 'Link only', 'checkoutchief' ) . '</span>';
+								}
+								if ( $seen && '' !== trim( (string) $seen['app'] ) ) {
+									echo '<span class="cc-cell-sub">' . esc_html( trim( (string) $seen['app'] ) . ( $seen['protocol'] ? ' · MCP ' . $seen['protocol'] : '' ) ) . '</span>';
+								}
+								?>
+							</td>
 							<td class="cc-secondary cc-nowrap"><?php echo esc_html( $c['last_used_at'] ? self::human_time( $c['last_used_at'] ) : __( 'Not yet', 'checkoutchief' ) ); ?></td>
 							<td class="cc-cell-actions">
 								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm(<?php echo esc_attr( wp_json_encode( __( 'Disconnect this app? It will lose access to your store right away.', 'checkoutchief' ) ) ); ?>)">
@@ -454,7 +482,70 @@ final class Admin {
 			</div>
 		</section>
 		<?php
+		$this->render_debug_log();
 		$this->close();
+	}
+
+	/**
+	 * Troubleshooting: recent MCP requests, shown when the log is on or has entries.
+	 */
+	private function render_debug_log(): void {
+		$entries = \CheckoutChief\Debug_Log::entries();
+		if ( ! $entries && ! \CheckoutChief\Debug_Log::enabled() ) {
+			return;
+		}
+		$names = array();
+		?>
+		<section class="cc-card" id="cc-debug">
+			<div class="cc-card__header" style="display:flex;justify-content:space-between;align-items:center;gap:16px">
+				<div>
+					<h2><?php esc_html_e( 'Recent requests from AI apps', 'checkoutchief' ); ?></h2>
+					<p>
+						<?php
+						echo \CheckoutChief\Debug_Log::enabled()
+							? esc_html__( 'Troubleshooting log is on. It records what AI apps ask for and what the store answered, without tokens or store data.', 'checkoutchief' )
+							: esc_html__( 'Troubleshooting log is off. These are older entries.', 'checkoutchief' );
+						?>
+					</p>
+				</div>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="checkoutchief_clear_debug" />
+					<?php wp_nonce_field( 'checkoutchief_clear_debug' ); ?>
+					<button type="submit" class="cc-btn cc-btn--sm"><?php esc_html_e( 'Clear', 'checkoutchief' ); ?></button>
+				</form>
+			</div>
+			<div class="cc-card__body" style="padding:0">
+				<?php if ( ! $entries ) : ?>
+					<p style="padding:16px" class="cc-secondary"><?php esc_html_e( 'No requests yet. Use the AI app, then reload this page.', 'checkoutchief' ); ?></p>
+				<?php else : ?>
+					<table class="cc-table">
+						<thead><tr>
+							<th><?php esc_html_e( 'When', 'checkoutchief' ); ?></th>
+							<th><?php esc_html_e( 'App', 'checkoutchief' ); ?></th>
+							<th><?php esc_html_e( 'Request', 'checkoutchief' ); ?></th>
+							<th><?php esc_html_e( 'Store answered', 'checkoutchief' ); ?></th>
+						</tr></thead>
+						<tbody>
+						<?php foreach ( array_slice( $entries, 0, 50 ) as $e ) : ?>
+							<?php
+							if ( ! isset( $names[ $e['client_id'] ] ) ) {
+								$client                   = Oauth_Server::get_client( (string) $e['client_id'] );
+								$names[ $e['client_id'] ] = $client ? $client['client_name'] : (string) $e['client_id'];
+							}
+							?>
+							<tr>
+								<td class="cc-secondary cc-nowrap"><?php echo esc_html( wp_date( 'H:i:s', (int) $e['time'] ) ); ?></td>
+								<td class="cc-nowrap"><?php echo esc_html( $names[ $e['client_id'] ] ); ?></td>
+								<td><code><?php echo esc_html( $e['method'] ); ?></code><?php if ( '' !== $e['detail'] ) : ?><span class="cc-cell-sub"><?php echo esc_html( $e['detail'] ); ?></span><?php endif; ?></td>
+								<td><?php echo esc_html( $e['outcome'] ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php endif; ?>
+			</div>
+		</section>
+		<?php
 	}
 
 	/* ------------------------------------------------------------------
@@ -665,6 +756,24 @@ final class Admin {
 						<div class="cc-setting__control">
 							<input id="cc-retention" type="number" min="7" max="3650" class="cc-input cc-input--narrow" name="<?php echo esc_attr( $name ); ?>[log_retention_days]" value="<?php echo esc_attr( (string) $s['log_retention_days'] ); ?>" />
 							<span class="cc-secondary"><?php esc_html_e( 'days', 'checkoutchief' ); ?></span>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section class="cc-section">
+				<div class="cc-section__intro">
+					<h2><?php esc_html_e( 'Troubleshooting', 'checkoutchief' ); ?></h2>
+					<p><?php esc_html_e( 'Tools for finding out why an AI app does not work as expected.', 'checkoutchief' ); ?></p>
+				</div>
+				<div class="cc-card">
+					<div class="cc-setting">
+						<div class="cc-setting__text">
+							<label class="cc-setting__title" for="cc-debug-log"><?php esc_html_e( 'Log AI app requests', 'checkoutchief' ); ?></label>
+							<p class="cc-setting__desc"><?php esc_html_e( 'Records the last 100 requests from AI apps and what the store answered, shown on the Connected apps page. No tokens or store data are stored. Turn it off when you are done.', 'checkoutchief' ); ?></p>
+						</div>
+						<div class="cc-setting__control">
+							<label class="cc-switch"><input id="cc-debug-log" type="checkbox" name="<?php echo esc_attr( $name ); ?>[debug_log]" value="1" <?php checked( $s['debug_log'] ); ?> /><span></span></label>
 						</div>
 					</div>
 				</div>

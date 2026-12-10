@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CheckoutChief approval</title>
+<style>
+	:root { --bg: #ffffff; --text: #1e1e1e; --muted: #50575e; --soft: #757575; --line: #e0e0e0; --accent: #4e4bf8; --accent-hover: #3b37e0; --ok: #00a32a; --ok-bg: #edfaef; --bad: #d63638; --bad-bg: #fcf0f1; --warn: #dba617; --warn-bg: #fcf9e8; }
+	[data-theme="dark"] { --bg: #1f1f1f; --text: #f0f0f0; --muted: #c3c4c7; --soft: #a7aaad; --line: #3c3c3c; --ok-bg: #12301b; --bad-bg: #3a1617; --warn-bg: #352d10; }
+	* { box-sizing: border-box; }
+	html, body { margin: 0; background: transparent; color: var(--text); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; }
+	html[data-empty] body { display: none; }
+	#root { padding: 16px; background: var(--bg); }
+	.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+	.brand i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+	h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+	p { margin: 0 0 10px; }
+	.muted { color: var(--soft); }
+	.target { font-weight: 600; }
+	table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; box-shadow: 0 0 0 1px var(--line); border-radius: 2px; }
+	th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+	th { font-weight: 400; color: var(--soft); font-size: 12px; }
+	tr:last-child td { border-bottom: 0; }
+	td.from { color: var(--soft); text-decoration: line-through; }
+	td.to { font-weight: 600; }
+	ul.notes { margin: 0 0 12px; padding: 8px 10px 8px 26px; background: var(--warn-bg); border-left: 4px solid var(--warn); }
+	.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+	button { font: 600 13px/1 inherit; font-family: inherit; height: 36px; padding: 0 14px; border-radius: 2px; cursor: pointer; border: 0; }
+	button.approve { background: var(--accent); color: #fff; }
+	button.approve:hover { background: var(--accent-hover); }
+	button.deny { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+	button:disabled { opacity: .55; cursor: default; }
+	a.link { color: var(--accent); cursor: pointer; text-decoration: underline; margin-left: auto; font-size: 12px; }
+	.status { padding: 10px 12px; border-left: 4px solid var(--accent); margin: 0 0 10px; }
+	.status.ok { border-color: var(--ok); background: var(--ok-bg); }
+	.status.bad { border-color: var(--bad); background: var(--bad-bg); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(function () {
+	'use strict';
+	var META_KEY = 'checkoutchief/approval';
+	var DECIDE_TOOL = 'checkoutchief_decide_approval';
+	var APPS_PROTOCOL = '2026-01-26';
+	var root = document.getElementById('root');
+	var state = { connected: false, result: null, approval: null, busy: false, outcome: null };
+	var nextId = 1, pending = {};
+
+	/* ---------- JSON-RPC with the chat host over postMessage ---------- */
+	function send(method, params) {
+		return new Promise(function (resolve, reject) {
+			var id = nextId++;
+			pending[id] = { resolve: resolve, reject: reject };
+			window.parent.postMessage({ jsonrpc: '2.0', id: id, method: method, params: params || {} }, '*');
+		});
+	}
+	function notify(method, params) {
+		window.parent.postMessage({ jsonrpc: '2.0', method: method, params: params || {} }, '*');
+	}
+	window.addEventListener('message', function (event) {
+		var msg = event.data;
+		if (!msg || msg.jsonrpc !== '2.0') { return; }
+		if (msg.id !== undefined && msg.method === undefined) {
+			var p = pending[msg.id];
+			if (p) { delete pending[msg.id]; if (msg.error) { p.reject(msg.error); } else { p.resolve(msg.result); } }
+			return;
+		}
+		switch (msg.method) {
+			case 'ui/notifications/tool-result':
+				state.result = msg.params || {};
+				state.approval = (state.result._meta && state.result._meta[META_KEY]) || null;
+				render();
+				break;
+			case 'ui/notifications/host-context-changed':
+				applyContext(msg.params || {});
+				break;
+			default:
+				if (msg.id !== undefined) { window.parent.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*'); }
+		}
+	});
+
+	function applyContext(ctx) {
+		if (ctx && (ctx.theme === 'dark' || ctx.theme === 'light')) {
+			document.documentElement.setAttribute('data-theme', ctx.theme);
+		}
+	}
+	function sized() {
+		// The host may ignore or reject anything sent before ui/initialize completes.
+		if (!state.connected && !state.fallback) { return; }
+		var empty = document.documentElement.hasAttribute('data-empty');
+		// Measure the card itself: the document is at least as tall as the frame, so it could only grow.
+		notify('ui/notifications/size-changed', { width: document.documentElement.scrollWidth, height: empty ? 0 : Math.ceil(root.getBoundingClientRect().height) });
+	}
+	if (window.ResizeObserver) {
+		new ResizeObserver(function () { if (state.connected) { sized(); } }).observe(root);
+	}
+
+	/* ---------- Rendering ---------- */
+	function el(tag, cls, text) {
+		var n = document.createElement(tag);
+		if (cls) { n.className = cls; }
+		if (text !== undefined && text !== null) { n.textContent = String(text); }
+		return n;
+	}
+	function show(v) {
+		if (v === null || v === undefined || v === '') { return '—'; }
+		if (typeof v === 'boolean') { return v ? 'yes' : 'no'; }
+		return typeof v === 'object' ? JSON.stringify(v) : String(v);
+	}
+	function label(field) {
+		var s = String(field).replace(/_/g, ' ');
+		return s.charAt(0).toUpperCase() + s.slice(1);
+	}
+	function openLink(url) {
+		send('ui/open-link', { url: url }).catch(function () { window.open(url, '_blank', 'noopener'); });
+	}
+	function brand() {
+		var b = el('div', 'brand'); b.appendChild(el('i')); b.appendChild(document.createTextNode('CheckoutChief')); return b;
+	}
+	function collapse() {
+		document.documentElement.setAttribute('data-empty', '');
+		root.innerHTML = '';
+		sized();
+	}
+
+	function render() {
+		document.documentElement.removeAttribute('data-empty');
+		root.innerHTML = '';
+		var a = state.approval;
+
+		if (state.outcome) {
+			root.appendChild(brand());
+			var box = el('div', 'status ' + (state.outcome.kind !== undefined ? state.outcome.kind : (state.outcome.ok ? 'ok' : 'bad')));
+			box.appendChild(el('strong', null, state.outcome.title));
+			box.appendChild(el('div', null, state.outcome.text));
+			root.appendChild(box);
+			root.appendChild(el('p', 'muted', state.outcome.next));
+			if (!state.outcome.ok && a && a.approve_url) {
+				var retry = el('a', 'link', 'Open the approval page on your site');
+				retry.onclick = function () { openLink(a.approve_url); };
+				root.appendChild(retry);
+			}
+			sized();
+			return;
+		}
+		if (!state.result) {
+			root.appendChild(brand());
+			root.appendChild(el('p', 'muted', state.connected ? 'Waiting for the request…' : 'Connecting…'));
+			sized();
+			return;
+		}
+		// Results without a pending approval (already done, denied, errors) need no card.
+		if (!a || a.status !== 'pending' || !a.id) { collapse(); return; }
+
+		root.appendChild(brand());
+		root.appendChild(el('h1', null, 'Approve this change?'));
+		root.appendChild(el('p', 'target', a.label));
+		var table = el('table'), head = el('tr');
+		['Field', 'Now', 'After'].forEach(function (h) { head.appendChild(el('th', null, h)); });
+		table.appendChild(head);
+		Object.keys(a.changes || {}).forEach(function (field) {
+			var c = a.changes[field] || {}, tr = el('tr');
+			tr.appendChild(el('td', null, label(field)));
+			tr.appendChild(el('td', 'from', show(c.from)));
+			tr.appendChild(el('td', 'to', show(c.to)));
+			table.appendChild(tr);
+		});
+		root.appendChild(table);
+		if (a.notes && a.notes.length) {
+			var ul = el('ul', 'notes');
+			a.notes.forEach(function (n) { ul.appendChild(el('li', null, n)); });
+			root.appendChild(ul);
+		}
+		root.appendChild(el('p', 'muted', 'Nothing changes until you approve. This request expires at ' + a.expires_at + '.'));
+
+		var row = el('div', 'row');
+		var approve = el('button', 'approve', state.busy ? 'Applying…' : 'Approve and apply');
+		var deny = el('button', 'deny', 'Deny');
+		approve.disabled = deny.disabled = state.busy || !a.secret;
+		approve.onclick = function () { decide(true); };
+		deny.onclick = function () { decide(false); };
+		row.appendChild(approve); row.appendChild(deny);
+		if (a.approve_url) {
+			var link = el('a', 'link', 'Review on your site');
+			link.onclick = function () { openLink(a.approve_url); };
+			row.appendChild(link);
+		}
+		root.appendChild(row);
+		sized();
+	}
+
+	/* ---------- The decision ---------- */
+	function decide(approve) {
+		var a = state.approval;
+		if (!a || state.busy) { return; }
+		state.busy = true; render();
+		send('tools/call', { name: DECIDE_TOOL, arguments: { approval_id: a.id, secret: a.secret, decision: approve ? 'approve' : 'deny' } })
+			.then(function (res) {
+				var data = (res && res.structuredContent) || {};
+				var text = data.message || ((res && res.content && res.content[0] && res.content[0].text) || '');
+				if (res && res.isError) {
+					state.outcome = { ok: false, title: 'Not applied', text: text, next: 'Nothing was changed.' };
+				} else if (data.status === 'denied') {
+					state.outcome = { ok: true, kind: '', title: 'Denied', text: 'Nothing was changed.', next: 'You can tell the assistant you denied it.' };
+				} else {
+					state.outcome = { ok: true, title: 'Change applied', text: text, next: 'Tell the assistant you approved it. You can undo this from CheckoutChief → Activity.' };
+				}
+			})
+			.catch(function () {
+				state.outcome = { ok: false, title: 'Could not reach your store', text: 'The chat app did not pass the decision on.', next: 'Use the approval page on your site instead.' };
+			})
+			.then(function () { state.busy = false; render(); });
+	}
+
+	/* ---------- Handshake ---------- */
+	var booted = false;
+	function boot(res) {
+		if (booted) { return; }
+		booted = true;
+		state.connected = true;
+		if (res && res.hostContext) { applyContext(res.hostContext); }
+		notify('ui/notifications/initialized', {});
+		render();
+	}
+	render();
+	send('ui/initialize', { appInfo: { name: 'checkoutchief-approval-card', version: '1.0' }, appCapabilities: {}, protocolVersion: APPS_PROTOCOL })
+		.then(boot).catch(function () { boot(null); });
+	setTimeout(function () {
+		if (!booted) {
+			state.fallback = true;
+			root.innerHTML = '';
+			root.appendChild(brand());
+			root.appendChild(el('p', null, 'This chat app could not open the approval card. Use the approval link in the message above.'));
+			sized();
+		}
+	}, 8000);
+})();
+</script>
+</body>
+</html>

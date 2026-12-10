@@ -328,10 +328,12 @@ final class Oauth_Server {
 		</p>
 		<form method="post">
 			<?php wp_nonce_field( 'checkoutchief_authorize_' . $client['client_id'] ); ?>
-			<div class="perm">
+			<label class="perm locked">
+				<?php // Always granted: shown checked and locked so people see what they approve. ?>
+				<input type="checkbox" checked aria-disabled="true" aria-describedby="cc-read-required" onclick="return false" />
 				<strong><?php esc_html_e( 'Read store data', 'checkoutchief' ); ?></strong>
-				<span><?php esc_html_e( 'Products, orders, customers and sales reports.', 'checkoutchief' ); ?></span>
-			</div>
+				<span><?php esc_html_e( 'Products, orders, customers and sales reports.', 'checkoutchief' ); ?> <em id="cc-read-required"><?php esc_html_e( 'Required.', 'checkoutchief' ); ?></em></span>
+			</label>
 			<label class="perm">
 				<input type="checkbox" name="allow_write" value="1" <?php checked( $suggest_write ); ?> />
 				<strong><?php esc_html_e( 'Also allow changes', 'checkoutchief' ); ?></strong>

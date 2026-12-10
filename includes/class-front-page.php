@@ -34,7 +34,7 @@ final class Front_Page {
 	h1{font-size:20px;font-weight:600;margin:0 0 8px;line-height:1.3}.lead{color:#50575e;margin:0 0 20px;font-size:14px}
 	.perm{display:block;box-shadow:0 0 0 1px #e0e0e0;border-radius:2px;padding:12px 14px;margin-bottom:10px}
 	.perm span{display:block;color:#50575e;margin-top:2px}.perm input{margin-right:6px}
-	label.perm{cursor:pointer}.who,.meta{color:#50575e}
+	label.perm{cursor:pointer}label.perm.locked{cursor:default}.perm input[disabled]{opacity:1;cursor:default}.perm em{font-style:normal;color:#757575}.who,.meta{color:#50575e}
 	.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:24px}
 	button,.button{font:600 13px/1 inherit;font-family:inherit;height:36px;padding:0 14px;border-radius:2px;cursor:pointer;border:0;background:transparent;color:#4e4bf8;box-shadow:inset 0 0 0 1px #4e4bf8;text-decoration:none;display:inline-flex;align-items:center}
 	button.primary,.button.primary{background:#4e4bf8;color:#fff;box-shadow:none}button.primary:hover,.button.primary:hover{background:#3b37e0}

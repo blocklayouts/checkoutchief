@@ -18,6 +18,7 @@ final class Settings {
 			'read_only_mode'        => false, // Blocks every write tool, whatever the token allows.
 			'share_contact_details' => false, // Send full emails, phones and street addresses to the AI.
 			'log_retention_days'    => 90,
+			'debug_log'             => false, // Record MCP requests for troubleshooting.
 		);
 	}
 
@@ -37,6 +38,7 @@ final class Settings {
 			'read_only_mode'        => ! empty( $input['read_only_mode'] ),
 			'share_contact_details' => ! empty( $input['share_contact_details'] ),
 			'log_retention_days'    => max( 7, min( 3650, absint( $input['log_retention_days'] ?? 90 ) ) ),
+			'debug_log'             => ! empty( $input['debug_log'] ),
 		);
 	}
 }

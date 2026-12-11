@@ -715,7 +715,7 @@ final class Admin {
 					<div class="cc-setting">
 						<div class="cc-setting__text">
 							<span class="cc-setting__title"><?php esc_html_e( 'Approve every change', 'checkoutchief' ); ?></span>
-							<p class="cc-setting__desc"><?php esc_html_e( 'When the AI wants to change a product or order, you get a link to an approval page on this site showing exactly what will change. Nothing changes until you approve it there. This cannot be turned off.', 'checkoutchief' ); ?></p>
+							<p class="cc-setting__desc"><?php esc_html_e( 'When the AI wants to change a product or order, you see exactly what will change and approve or deny it: in an approval card in the chat, or on an approval page on this site. Nothing changes until you approve. This cannot be turned off.', 'checkoutchief' ); ?></p>
 						</div>
 						<div class="cc-setting__control">
 							<span class="cc-badge cc-badge--success"><?php esc_html_e( 'Always on', 'checkoutchief' ); ?></span>

@@ -21,7 +21,7 @@ final class Update_Product extends Write_Tool {
 	}
 
 	public function description(): string {
-		return 'Change a product\'s name, regular price, sale price, stock quantity, stock status or publish status. Works for simple products and single variations. Needs approval from the store owner: the first call returns an approval link for the user, nothing changes until they approve. Changes can be undone.';
+		return 'Change a product\'s name, regular price, sale price, stock quantity, stock status or publish status. Works for simple products and single variations. Needs approval from the store owner: the first call returns an approval request (an approval card in the chat, or a link for the user), nothing changes until they approve. Changes can be undone.';
 	}
 
 	public function capability(): string {

@@ -21,7 +21,7 @@ final class Update_Order_Status extends Write_Tool {
 	}
 
 	public function description(): string {
-		return 'Move an order to another status, for example processing to completed. Customer emails are NOT sent unless notify_customer is true. Refunds are not done here. Needs approval from the store owner: the first call returns an approval link for the user, nothing changes until they approve. Can be undone.';
+		return 'Move an order to another status, for example processing to completed. Customer emails are NOT sent unless notify_customer is true. Refunds are not done here. Needs approval from the store owner: the first call returns an approval request (an approval card in the chat, or a link for the user), nothing changes until they approve. Can be undone.';
 	}
 
 	public function is_destructive(): bool {

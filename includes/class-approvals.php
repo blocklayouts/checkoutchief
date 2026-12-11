@@ -3,9 +3,10 @@
  * Human approval for every change.
  *
  * A write tool never changes the store when the AI calls it. The call stores an approval request
- * and returns a link. The store owner opens the link (an approval page on this site), reviews the
- * exact changes and approves. The change runs right there, logged with undo. The AI cannot approve
- * on its own: approval needs a signed-in WordPress session and a nonce.
+ * and returns a link. The store owner approves in the in-chat approval card (MCP Apps hosts) or on
+ * the approval page on this site, after seeing the exact changes. The change then runs, logged with
+ * undo. The AI cannot approve on its own: the page needs a signed-in WordPress session and a nonce,
+ * and the card needs a one-time secret that is kept out of the AI's context.
  *
  * @package CheckoutChief
  */

@@ -89,7 +89,7 @@ Not every AI app can show interactive cards yet. The link works in every app and
 
 == Screenshots ==
 
-1. Overview: your connector address, a connection check and activity at a glance.
+1. Overview: your connector address and activity at a glance.
 2. Connecting an AI app: you choose read only, or read and change.
 3. The approval card in the chat: what will change, with Approve and Deny.
 4. The approval page on your site, for apps without cards.

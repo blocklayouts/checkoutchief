@@ -367,8 +367,8 @@ final class Oauth_Server {
 		<form method="post">
 			<?php wp_nonce_field( 'checkoutchief_authorize_' . $client['client_id'] ); ?>
 			<label class="perm locked">
-				<?php // Always granted: shown checked and locked so people see what they approve. ?>
-				<input type="checkbox" checked aria-disabled="true" aria-describedby="cc-read-required" onclick="return false" />
+				<?php // Always granted, so shown checked and disabled. It has no name: reading is granted on the server whatever the form sends. ?>
+				<input type="checkbox" checked disabled aria-describedby="cc-read-required" />
 				<strong><?php esc_html_e( 'Read store data', 'checkoutchief' ); ?></strong>
 				<span><?php esc_html_e( 'Products, orders, customers and sales reports.', 'checkoutchief' ); ?> <em id="cc-read-required"><?php esc_html_e( 'Required.', 'checkoutchief' ); ?></em></span>
 			</label>

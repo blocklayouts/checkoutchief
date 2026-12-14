@@ -5,46 +5,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CheckoutChief approval</title>
 <style>
-	:root { --bg: #ffffff; --text: #1e1e1e; --muted: #50575e; --soft: #757575; --line: #e0e0e0; --accent: #4e4bf8; --accent-hover: #3b37e0; --ok: #00a32a; --ok-bg: #edfaef; --bad: #d63638; --bad-bg: #fcf0f1; --warn: #dba617; --warn-bg: #fcf9e8; }
-	[data-theme="dark"] { --bg: #1f1f1f; --text: #f0f0f0; --muted: #c3c4c7; --soft: #a7aaad; --line: #3c3c3c; --ok-bg: #12301b; --bad-bg: #3a1617; --warn-bg: #352d10; }
+	:root { --bg: #ffffff; --text: #1e1e1e; --muted: #50575e; --soft: #6b7078; --line: #e3e3e8; --head: #f6f7f8; --accent: #4e4bf8; --accent-hover: #3b37e0; --link: #3b37e0; --mark: #4e4bf8; --ok: #00a32a; --ok-bg: #edfaef; --bad: #c4302b; --bad-bg: #fcf0f1; --warn: #dba617; --warn-bg: #fcf9e8; }
+	[data-theme="dark"] { --bg: #1f1f1f; --text: #f0f0f0; --muted: #c3c4c7; --soft: #a7aaad; --line: #3a3a3a; --head: #262626; --link: #a4a2ff; --mark: #8f8cff; --bad: #ff8a84; --ok-bg: #12301b; --bad-bg: #3a1617; --warn-bg: #352d10; }
 	* { box-sizing: border-box; }
-	html, body { margin: 0; background: transparent; color: var(--text); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; }
+	html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif; }
 	html[data-empty] body { display: none; }
-	#root { padding: 16px; background: var(--bg); }
-	.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
-	.brand i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
-	h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
-	p { margin: 0 0 10px; }
-	.muted { color: var(--soft); }
-	.target { font-weight: 600; }
-	table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; box-shadow: 0 0 0 1px var(--line); border-radius: 2px; }
-	th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-	th { font-weight: 400; color: var(--soft); font-size: 12px; }
+	/* A unique id: hosts style their own "#root", which removed this padding in ChatGPT. */
+	#cc-card { padding: 20px 22px 22px; background: var(--bg); }
+	.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+	.brand svg { width: 20px; height: 18px; flex: none; color: var(--mark); }
+	h1 { font-size: 16px; font-weight: 600; line-height: 1.35; margin: 0 0 2px; }
+	p { margin: 0 0 12px; }
+	.muted { color: var(--soft); font-size: 13px; }
+	.target { font-weight: 600; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+	.diff { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 0 0 14px; }
+	table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+	th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+	th { font-weight: 500; color: var(--soft); font-size: 12px; background: var(--head); }
+	th:first-child, td:first-child { width: 120px; color: var(--soft); }
 	tr:last-child td { border-bottom: 0; }
 	td.from { color: var(--soft); text-decoration: line-through; }
 	td.to { font-weight: 600; }
-	ul.notes { margin: 0 0 12px; padding: 8px 10px 8px 26px; background: var(--warn-bg); border-left: 4px solid var(--warn); }
+	ul.notes { margin: 0 0 14px; padding: 8px 12px 8px 28px; background: var(--warn-bg); border-left: 4px solid var(--warn); }
 	.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-	button { font: 600 13px/1 inherit; font-family: inherit; height: 36px; padding: 0 14px; border-radius: 2px; cursor: pointer; border: 0; }
+	button { font: 600 14px/1 inherit; font-family: inherit; height: 38px; padding: 0 16px; border-radius: 8px; cursor: pointer; border: 0; }
 	button.approve { background: var(--accent); color: #fff; }
 	button.approve:hover { background: var(--accent-hover); }
-	button.deny { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+	button.deny { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1px var(--line); }
+	button.deny:hover { box-shadow: inset 0 0 0 1px var(--bad); }
+	button:focus-visible, a.link:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 	button:disabled { opacity: .55; cursor: default; }
-	a.link { color: var(--accent); cursor: pointer; text-decoration: underline; margin-left: auto; font-size: 12px; }
-	.status { padding: 10px 12px; border-left: 4px solid var(--accent); margin: 0 0 10px; }
+	a.link { color: var(--link); cursor: pointer; text-decoration: none; margin-left: auto; font-size: 13px; padding: 4px 0; }
+	a.link:hover { text-decoration: underline; }
+	.status { padding: 10px 12px; border-left: 4px solid var(--accent); margin: 0 0 12px; border-radius: 0; }
 	.status.ok { border-color: var(--ok); background: var(--ok-bg); }
 	.status.bad { border-color: var(--bad); background: var(--bad-bg); }
+	@media (max-width: 460px) { a.link { margin-left: 0; flex-basis: 100%; } th:first-child, td:first-child { width: 76px; } th, td { padding: 8px 10px; } }
 </style>
 </head>
 <body>
-<div id="root"></div>
+<div id="cc-card"></div>
+<template id="cc-mark"><svg viewBox="9 12 62 56" aria-hidden="true" focusable="false" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M33.7965 15.1357C34.6197 14.7068 36.0724 14.1471 37.0247 13.8971C37.9746 13.647 39.455 13.436 40.3104 13.4291C41.1659 13.42 42.411 13.5255 43.0774 13.6585C43.7438 13.7938 44.8575 14.1196 45.5561 14.3856C46.2548 14.6494 47.5437 15.3398 48.4223 15.9178C49.3031 16.4959 50.4698 17.4867 51.0163 18.1175C51.5628 18.7483 52.3122 19.8837 52.6811 20.6406C53.05 21.3976 53.4143 22.1981 53.4881 22.4183C53.6195 22.7967 53.7141 22.7944 55.1829 22.3609C56.0383 22.1086 57.3111 21.8999 58.0075 21.8999C58.7039 21.8976 60.0528 22.0926 61.0051 22.3311C61.955 22.5674 63.3062 23.0513 64.0026 23.4023C64.699 23.7532 65.7758 24.5147 66.3937 25.0927C67.0117 25.6731 67.8072 26.5584 68.16 27.0631C68.5105 27.5677 69.0685 28.7811 69.3982 29.7582C69.8063 30.9693 69.9977 32.029 70 33.0841C70 33.9351 69.8363 35.2517 69.638 36.0086C69.4397 36.7655 69.0016 37.9009 68.6649 38.5317C68.3283 39.1625 67.2446 40.4791 66.2577 41.4562C65.001 42.6994 64.2378 43.2751 63.7144 43.3738C63.3016 43.4517 62.6537 43.4173 62.2732 43.3004C61.8928 43.1811 61.3394 42.7315 61.0419 42.298C60.62 41.681 60.5324 41.3186 60.6315 40.5961C60.7353 39.8483 61.0235 39.4217 62.1879 38.3023C63.0872 37.4376 63.8343 36.4582 64.1963 35.6645C64.5929 34.7998 64.7727 34.0062 64.7704 33.1414C64.7658 32.357 64.5837 31.49 64.2862 30.8477C64.0234 30.2812 63.4377 29.4806 62.9834 29.0701C62.5292 28.6595 61.7175 28.0952 61.178 27.8131C60.3779 27.3934 59.8199 27.2993 58.1228 27.297C56.2666 27.2924 55.9046 27.3658 54.6917 27.9806C53.8202 28.4232 53.2598 28.8728 53.1215 29.2421C53.0016 29.5586 52.6788 30.272 52.4021 30.8294C52.1231 31.3844 51.3783 32.3914 50.7442 33.0612C49.6812 34.1874 49.5106 34.2814 48.5537 34.2791C47.9842 34.2768 47.3547 34.1484 47.1587 33.9947C46.9627 33.841 46.626 33.458 46.4093 33.1414C46.1902 32.8272 46.015 32.2584 46.0173 31.8799C46.0173 31.5014 46.2271 30.8821 46.4831 30.5037C46.739 30.1252 47.2094 29.4554 47.5322 29.0127C47.855 28.57 48.277 27.6434 48.473 26.9484C48.7658 25.9162 48.7797 25.4987 48.5583 24.6546C48.4107 24.0881 48.0118 23.1178 47.6706 22.4985C47.3316 21.8815 46.6399 21.0374 46.1326 20.6223C45.6253 20.2071 44.6915 19.6291 44.0574 19.3378C43.082 18.8882 42.5286 18.8056 40.4834 18.8056C38.3712 18.8056 37.9009 18.8813 36.7941 19.3928C36.0954 19.7163 35.1108 20.347 34.6036 20.7966C34.0963 21.2462 33.4045 22.1178 33.0656 22.7325C32.7243 23.3495 32.3369 24.3427 31.9519 26.0309L33.3054 27.5791C34.0502 28.4301 34.7765 29.3591 34.9195 29.6435C35.0624 29.9279 35.18 30.444 35.18 30.7904C35.1777 31.1367 34.9702 31.756 34.7188 32.1666C34.3983 32.685 33.9948 32.9763 33.393 33.1231C32.8673 33.2515 32.2355 33.2515 31.7789 33.1231C31.2717 32.9809 30.8059 32.5795 30.3378 31.8799C29.9574 31.3133 29.3094 30.5954 28.8967 30.288C28.4839 29.9807 27.6285 29.5036 26.9944 29.2306C26.3603 28.9554 25.1659 28.6778 24.3427 28.6136C23.3558 28.5379 22.332 28.6251 21.3452 28.8751C20.4805 29.0907 19.3137 29.6137 18.5874 30.1068C17.8934 30.5771 16.9595 31.4441 16.5122 32.0313C16.0626 32.6185 15.5161 33.6506 15.2947 34.325C15.0757 34.9994 14.8912 36.0659 14.8866 36.6967C14.882 37.3275 15.0641 38.4032 15.2878 39.0868C15.5207 39.7978 16.0925 40.7727 16.6183 41.3622C17.1693 41.9769 18.0986 42.6558 18.9241 43.0435C19.9963 43.5458 20.6442 43.6926 21.8063 43.6949C22.6687 43.6972 25.1636 43.3141 27.6861 42.7911C30.0957 42.2934 33.5198 41.6649 35.2953 41.3989C37.0708 41.1305 40.3381 40.8507 42.5586 40.7773C45.0835 40.6947 47.4584 40.7451 48.8996 40.9149C50.1678 41.064 51.7242 41.2911 52.3583 41.4195C52.9924 41.5502 54.5949 42.0365 55.9207 42.5021C57.9014 43.1994 58.4018 43.4701 58.7431 44.0366C58.9713 44.4151 59.1558 45.0849 59.1558 45.5276C59.1535 45.9794 58.3926 48.2388 57.4195 50.6885C56.1513 53.8836 55.5057 55.214 55.003 55.6773C54.6272 56.0237 54.0323 56.37 53.6841 56.448C53.299 56.5329 52.552 56.4067 51.7818 56.1292C51.0832 55.8769 50.0456 55.5626 49.476 55.4319C48.9065 55.3011 47.3501 55.0695 46.0173 54.9158C44.5231 54.7461 42.1389 54.691 39.7916 54.7713C37.7003 54.8424 34.8987 55.0649 33.5659 55.269C32.2332 55.4732 29.8743 55.9434 28.3202 56.3173C26.7661 56.6911 25.2097 56.9962 24.8615 56.9962C24.5133 56.9939 23.8908 56.7875 23.478 56.5375C23.003 56.2462 22.6572 55.8058 22.535 55.3333C22.4289 54.9227 22.4312 54.2781 22.5373 53.8997C22.6456 53.5212 22.9661 52.9799 23.2498 52.6978C23.538 52.411 24.5295 51.9729 25.4956 51.7046C26.4456 51.4408 28.2119 51.021 29.4155 50.771C30.6191 50.521 32.7474 50.1632 34.1424 49.9774C35.5881 49.7847 38.5626 49.6356 41.0598 49.6287C43.8683 49.6219 46.2686 49.7457 47.7467 49.9682L48.0499 50.0143C49.2437 50.1956 50.5802 50.3986 51.8971 50.6036L52.5889 48.8489C53.1838 47.3442 53.2322 47.069 52.9347 46.8969C52.7457 46.7868 51.655 46.5185 50.5136 46.2983C49.031 46.0161 47.2878 45.9014 44.4032 45.9037C41.906 45.906 39.2267 46.0574 37.3705 46.3028C35.7219 46.5207 32.0395 47.1722 29.1849 47.7525C25.355 48.5301 23.4527 48.8099 21.9216 48.8145C20.5819 48.8214 19.3553 48.6791 18.4629 48.4177C17.702 48.1929 16.5099 47.7112 15.8112 47.3465C15.1126 46.9841 14.0496 46.218 13.4478 45.6468C12.846 45.078 12.0043 44.0688 11.5801 43.4059C11.1558 42.743 10.5632 41.5824 10.2658 40.8254C9.81382 39.674 9.72389 39.0203 9.71467 36.8114C9.70775 34.6163 9.79307 33.9419 10.2266 32.7974C10.5125 32.0404 11.082 30.8569 11.4924 30.1688C11.9029 29.4784 12.9174 28.2397 13.7452 27.4163C14.5753 26.5906 15.8735 25.5905 16.6275 25.1937C17.3838 24.7946 18.7281 24.251 19.6158 23.9826C20.5474 23.7005 21.9608 23.4803 22.9592 23.4596C23.9092 23.439 25.2074 23.4963 26.9944 23.7555L27.3979 22.4848C27.6193 21.7852 28.1634 20.6475 28.6085 19.9525C29.0535 19.2575 30.0634 18.0671 30.8566 17.3055C31.6498 16.544 32.9734 15.5669 33.7965 15.1357Z" fill="currentColor"/><path d="M27.052 59.7097C27.4002 59.3083 28.1012 58.7899 28.6085 58.5559C29.2426 58.2623 29.932 58.1477 30.8128 58.1935C31.719 58.2394 32.3623 58.4298 33.0033 58.8449C33.536 59.189 34.1239 59.8519 34.4283 60.4506C34.7419 61.0722 34.9448 61.8933 34.9471 62.5585C34.9471 63.1961 34.758 64.0288 34.4883 64.5655C34.2277 65.0839 33.6074 65.7582 33.0633 66.1138C32.2378 66.6528 31.862 66.7445 30.4508 66.7445C29.012 66.7445 28.6961 66.6643 27.9559 66.1138C27.4901 65.7674 26.9045 65.1481 26.6554 64.7375C26.4064 64.327 26.1389 63.632 26.0605 63.1893C25.9844 62.7489 26.0329 61.9484 26.1689 61.4116C26.3073 60.8749 26.7039 60.1088 27.052 59.7097Z" fill="currentColor"/><path d="M44.899 59.3748C45.1964 59.1064 45.7521 58.7234 46.1326 58.5238C46.5131 58.3243 47.3431 58.1591 47.9772 58.1545C48.7197 58.1522 49.4968 58.3312 50.1585 58.6614C50.8364 58.9986 51.4083 59.5285 51.8349 60.2074C52.3306 60.9988 52.4805 61.5194 52.4759 62.4438C52.4759 63.1824 52.296 64.0012 52.0124 64.5655C51.7242 65.1389 51.1408 65.7422 50.456 66.1734C49.6051 66.7124 49.1025 66.8638 48.2078 66.8569C47.5737 66.8523 46.6399 66.662 46.1326 66.4349C45.6253 66.2078 44.9244 65.694 44.5762 65.2926C44.228 64.8935 43.8383 64.1526 43.7115 63.648C43.5847 63.1434 43.5478 62.3429 43.6262 61.8704C43.7069 61.3979 43.9052 60.7533 44.0666 60.4368C44.228 60.1226 44.6038 59.6432 44.899 59.3748Z" fill="currentColor"/></svg></template>
 <script>
 (function () {
 	'use strict';
 	var META_KEY = 'checkoutchief/approval';
 	var DECIDE_TOOL = 'checkoutchief_decide_approval';
 	var APPS_PROTOCOL = '2026-01-26';
-	var root = document.getElementById('root');
+	var root = document.getElementById('cc-card');
 	var state = { connected: false, result: null, approval: null, busy: false, outcome: null };
 	var nextId = 1, pending = {};
 
@@ -91,7 +99,7 @@
 		if (!state.connected && !state.fallback) { return; }
 		var empty = document.documentElement.hasAttribute('data-empty');
 		// Measure the card itself: the document is at least as tall as the frame, so it could only grow.
-		notify('ui/notifications/size-changed', { width: document.documentElement.scrollWidth, height: empty ? 0 : Math.ceil(root.getBoundingClientRect().height) });
+		notify('ui/notifications/size-changed', { width: document.documentElement.scrollWidth, height: empty ? 0 : Math.ceil(root.getBoundingClientRect().height) + 1 });
 	}
 	if (window.ResizeObserver) {
 		new ResizeObserver(function () { if (state.connected) { sized(); } }).observe(root);
@@ -117,7 +125,9 @@
 		send('ui/open-link', { url: url }).catch(function () { window.open(url, '_blank', 'noopener'); });
 	}
 	function brand() {
-		var b = el('div', 'brand'); b.appendChild(el('i')); b.appendChild(document.createTextNode('CheckoutChief')); return b;
+		var b = el('div', 'brand'), t = document.getElementById('cc-mark');
+		if (t && t.content.firstElementChild) { b.appendChild(t.content.firstElementChild.cloneNode(true)); }
+		b.appendChild(document.createTextNode('CheckoutChief')); return b;
 	}
 	function collapse() {
 		document.documentElement.setAttribute('data-empty', '');
@@ -167,7 +177,7 @@
 			tr.appendChild(el('td', 'to', show(c.to)));
 			table.appendChild(tr);
 		});
-		root.appendChild(table);
+		var diff = el('div', 'diff'); diff.appendChild(table); root.appendChild(diff);
 		if (a.notes && a.notes.length) {
 			var ul = el('ul', 'notes');
 			a.notes.forEach(function (n) { ul.appendChild(el('li', null, n)); });

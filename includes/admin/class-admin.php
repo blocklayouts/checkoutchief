@@ -82,7 +82,7 @@ final class Admin {
 		wp_enqueue_script( 'checkoutchief-admin' );
 		wp_add_inline_script(
 			'checkoutchief-admin',
-			"document.addEventListener('click',function(e){var b=e.target.closest('[data-cc-copy]');if(!b)return;var i=document.getElementById(b.getAttribute('data-cc-copy'));if(!i)return;navigator.clipboard.writeText(i.value).then(function(){var t=b.textContent;b.textContent=" . wp_json_encode( __( 'Copied', 'checkoutchief' ) ) . ";setTimeout(function(){b.textContent=t},1600);});});"
+			'(function(){function closeAll(){document.querySelectorAll(\'.cc-setup\').forEach(function(p){p.hidden=true;});document.querySelectorAll(\'[data-cc-setup]\').forEach(function(x){x.setAttribute(\'aria-expanded\',\'false\');var c=x.closest(\'.cc-appcard\');if(c)c.classList.remove(\'is-active\');});}function closePanel(panel){var btn=document.querySelector(\'[aria-controls="\'+panel.id+\'"]\');closeAll();if(btn)btn.focus();}document.addEventListener(\'click\',function(e){var b=e.target.closest(\'[data-cc-copy],[data-cc-copy-value]\');if(b){var v=b.getAttribute(\'data-cc-copy-value\');if(v===null){var i=document.getElementById(b.getAttribute(\'data-cc-copy\'));if(!i)return;v=i.value;}navigator.clipboard.writeText(v).then(function(){if(b.hasAttribute(\'data-cc-copy-value\'))return;var t=b.innerHTML;b.textContent=' . wp_json_encode( __( 'Copied', 'checkoutchief' ) ) . ';setTimeout(function(){b.innerHTML=t;},1600);});return;}var s=e.target.closest(\'[data-cc-setup]\');if(s){var p=document.getElementById(s.getAttribute(\'aria-controls\'));var open=s.getAttribute(\'aria-expanded\')===\'true\';closeAll();if(!open&&p){p.hidden=false;s.setAttribute(\'aria-expanded\',\'true\');s.closest(\'.cc-appcard\').classList.add(\'is-active\');var h=p.querySelector(\'h3\');if(h)h.focus({preventScroll:true});p.scrollIntoView({behavior:\'smooth\',block:\'nearest\'});}return;}var c=e.target.closest(\'[data-cc-setup-close]\');if(c)closePanel(c.closest(\'.cc-setup\'));});document.addEventListener(\'keydown\',function(e){if(\'Escape\'!==e.key)return;var p=e.target.closest&&e.target.closest(\'.cc-setup\');if(p)closePanel(p);});})();'
 		);
 	}
 
@@ -303,6 +303,8 @@ final class Admin {
 			</div>
 		</section>
 
+		<?php $this->render_connect_apps( $url ); ?>
+
 		<?php $this->render_check(); ?>
 
 		<div class="cc-stats">
@@ -340,6 +342,188 @@ final class Admin {
 		</div>
 		<?php
 		$this->close();
+	}
+
+	/**
+	 * "Connect an AI app": app cards in two columns. "Set up" opens that app's steps below the cards,
+	 * with a one-click button where the app supports an install link, and the manual steps.
+	 */
+	private function render_connect_apps( string $url ): void {
+		$json    = JSON_UNESCAPED_SLASHES;
+		$claude  = add_query_arg(
+			array(
+				'modal'         => 'add-custom-connector',
+				'connectorName' => rawurlencode( 'CheckoutChief' ),
+				'connectorUrl'  => rawurlencode( $url ),
+			),
+			'https://claude.ai/customize/connectors'
+		);
+		$cursor  = 'cursor://anysphere.cursor-deeplink/mcp/install?name=checkoutchief&config=' . rawurlencode( base64_encode( (string) wp_json_encode( array( 'url' => $url ), $json ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Cursor's install link format.
+		$vscode  = 'vscode:mcp/install?' . rawurlencode( (string) wp_json_encode( array( 'name' => 'checkoutchief', 'type' => 'http', 'url' => $url ), $json ) );
+		$signin  = __( 'Sign in to this site when asked, then choose what the app may do: read only, or read and change.', 'checkoutchief' );
+		$address = array( 'copy' => $url );
+
+		$apps = array(
+			'claude'      => array(
+				'name'    => 'Claude',
+				'desc'    => __( 'Claude.ai, Claude Desktop and the mobile apps.', 'checkoutchief' ),
+				'icon'    => 'claude',
+				'oneclick' => array( $claude, 'https', __( 'Add to Claude', 'checkoutchief' ), __( 'Opens Claude with this store filled in. Click Add, then Connect.', 'checkoutchief' ) ),
+				'steps'   => array(
+					array( 'text' => __( 'In Claude, open Customize, then Connectors, and click Add custom connector.', 'checkoutchief' ) ),
+					array( 'text' => __( 'Name it CheckoutChief and paste this address:', 'checkoutchief' ) ) + $address,
+					array( 'text' => __( 'Click Add, then Connect.', 'checkoutchief' ) ),
+					array( 'text' => $signin ),
+				),
+				'note'    => __( 'Free Claude plans can add one custom connector.', 'checkoutchief' ),
+			),
+			'chatgpt'     => array(
+				'name'    => 'ChatGPT',
+				'desc'    => __( 'ChatGPT on the web and desktop.', 'checkoutchief' ),
+				'icon'    => 'openai',
+				'oneclick' => array( 'https://chatgpt.com/', 'https', __( 'Copy address and open ChatGPT', 'checkoutchief' ), __( 'ChatGPT has no install link yet, so this copies the address for you to paste.', 'checkoutchief' ), true ),
+				'steps'   => array(
+					array( 'text' => __( 'In ChatGPT, open Settings and find the place to add your own MCP server (called Plugins, Apps or Connectors, depending on your version).', 'checkoutchief' ) ),
+					array( 'text' => __( 'Choose Add, then add a custom MCP server, and paste this address:', 'checkoutchief' ) ) + $address,
+					array( 'text' => __( 'Choose OAuth as the sign-in method and save.', 'checkoutchief' ) ),
+					array( 'text' => $signin ),
+				),
+				'note'    => __( 'Custom MCP servers may need a paid ChatGPT plan, and a workspace admin can turn them off.', 'checkoutchief' ),
+			),
+			'claude-code' => array(
+				'name'    => 'Claude Code',
+				'desc'    => __( 'Claude in your terminal.', 'checkoutchief' ),
+				'icon'    => 'claude',
+				'steps'   => array(
+					array(
+						'text' => __( 'Run this command in your terminal:', 'checkoutchief' ),
+						'copy' => 'claude mcp add --transport http checkoutchief ' . $url,
+					),
+					array( 'text' => __( 'Start Claude Code, type /mcp, choose checkoutchief and pick Authenticate.', 'checkoutchief' ) ),
+					array( 'text' => $signin ),
+				),
+			),
+			'cursor'      => array(
+				'name'    => 'Cursor',
+				'desc'    => __( 'The AI code editor.', 'checkoutchief' ),
+				'icon'    => 'cursor',
+				'oneclick' => array( $cursor, 'cursor', __( 'Add to Cursor', 'checkoutchief' ), __( 'Opens Cursor and asks to install the server.', 'checkoutchief' ) ),
+				'steps'   => array(
+					array( 'text' => __( 'In Cursor, open Settings, then MCP, and click Add new MCP server.', 'checkoutchief' ) ),
+					array(
+						'text' => __( 'Add this to the mcp.json file that opens, and save:', 'checkoutchief' ),
+						'copy' => (string) wp_json_encode( array( 'mcpServers' => array( 'checkoutchief' => array( 'url' => $url ) ) ), $json ),
+					),
+					array( 'text' => __( 'Click Connect next to checkoutchief in the MCP list.', 'checkoutchief' ) ),
+					array( 'text' => $signin ),
+				),
+			),
+			'vscode'      => array(
+				'name'    => 'VS Code',
+				'desc'    => __( 'GitHub Copilot chat in VS Code.', 'checkoutchief' ),
+				'icon'    => 'vscode',
+				'oneclick' => array( $vscode, 'vscode', __( 'Add to VS Code', 'checkoutchief' ), __( 'Opens VS Code and asks to install the server.', 'checkoutchief' ) ),
+				'steps'   => array(
+					array( 'text' => __( 'Open the Command Palette and run MCP: Add Server.', 'checkoutchief' ) ),
+					array( 'text' => __( 'Choose HTTP and paste this address:', 'checkoutchief' ) ) + $address,
+					array( 'text' => __( 'Name it checkoutchief and choose where to save it.', 'checkoutchief' ) ),
+					array( 'text' => $signin ),
+				),
+			),
+			'other'       => array(
+				'name'    => __( 'Other AI apps', 'checkoutchief' ),
+				'desc'    => __( 'Any app that supports remote MCP servers.', 'checkoutchief' ),
+				'icon'    => 'mcp',
+				'steps'   => array(
+					array( 'text' => __( 'In the app, add a remote MCP server (it may be called a connector, an integration or an HTTP server).', 'checkoutchief' ) ),
+					array( 'text' => __( 'Paste this address:', 'checkoutchief' ) ) + $address,
+					array( 'text' => __( 'If the app asks how to sign in, choose OAuth. There is no API key to paste.', 'checkoutchief' ) ),
+					array( 'text' => $signin ),
+				),
+			),
+		);
+		?>
+		<section class="cc-card" id="cc-connect">
+			<div class="cc-card__header">
+				<h2><?php esc_html_e( 'Connect an AI app', 'checkoutchief' ); ?></h2>
+				<p><?php esc_html_e( 'Pick your app to see how to add this store. It takes about a minute.', 'checkoutchief' ); ?></p>
+			</div>
+			<div class="cc-card__body">
+				<div class="cc-apps">
+					<?php foreach ( $apps as $key => $app ) : ?>
+						<div class="cc-appcard" data-cc-app="<?php echo esc_attr( $key ); ?>">
+							<span class="cc-appcard__logo cc-appcard__logo--<?php echo esc_attr( $app['icon'] ); ?>"><?php echo self::app_icon( $app['icon'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own static SVG files. ?></span>
+							<span class="cc-appcard__text">
+								<span class="cc-appcard__name"><?php echo esc_html( $app['name'] ); ?></span>
+								<span class="cc-appcard__desc"><?php echo esc_html( $app['desc'] ); ?></span>
+							</span>
+							<button type="button" class="cc-btn cc-btn--sm" data-cc-setup aria-expanded="false" aria-controls="cc-setup-<?php echo esc_attr( $key ); ?>">
+								<?php
+								/* translators: %s: app name */
+								echo '<span class="screen-reader-text">' . esc_html( sprintf( __( '%s:', 'checkoutchief' ), $app['name'] ) ) . ' </span>';
+								esc_html_e( 'Set up', 'checkoutchief' );
+								?>
+							</button>
+						</div>
+					<?php endforeach; ?>
+				</div>
+
+				<?php foreach ( $apps as $key => $app ) : ?>
+					<div class="cc-setup" id="cc-setup-<?php echo esc_attr( $key ); ?>" role="region" aria-labelledby="cc-setup-title-<?php echo esc_attr( $key ); ?>" hidden>
+						<div class="cc-setup__head">
+							<span class="cc-appcard__logo cc-appcard__logo--<?php echo esc_attr( $app['icon'] ); ?>"><?php echo self::app_icon( $app['icon'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+							<h3 id="cc-setup-title-<?php echo esc_attr( $key ); ?>" tabindex="-1">
+								<?php
+								/* translators: %s: app name */
+								echo esc_html( sprintf( __( 'Set up %s', 'checkoutchief' ), $app['name'] ) );
+								?>
+							</h3>
+							<button type="button" class="cc-btn cc-btn--ghost cc-btn--sm cc-setup__close" data-cc-setup-close><?php esc_html_e( 'Close', 'checkoutchief' ); ?></button>
+						</div>
+
+						<?php if ( ! empty( $app['oneclick'] ) ) : ?>
+							<?php list( $href, $scheme, $label, $help ) = $app['oneclick']; ?>
+							<div class="cc-setup__quick">
+								<div>
+									<p class="cc-setup__label"><?php esc_html_e( 'Quickest way', 'checkoutchief' ); ?></p>
+									<p class="cc-setup__help"><?php echo esc_html( $help ); ?></p>
+								</div>
+								<a class="cc-btn cc-btn--primary" href="<?php echo esc_url( $href, array( $scheme ) ); ?>"<?php echo 'https' === $scheme ? ' target="_blank" rel="noopener noreferrer"' : ''; ?><?php echo ! empty( $app['oneclick'][4] ) ? ' data-cc-copy-value="' . esc_attr( $url ) . '"' : ''; ?>><?php echo self::app_icon( $app['icon'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php echo esc_html( $label ); ?></a>
+							</div>
+							<p class="cc-setup__label"><?php esc_html_e( 'Or set it up by hand', 'checkoutchief' ); ?></p>
+						<?php else : ?>
+							<p class="cc-setup__label"><?php esc_html_e( 'Steps', 'checkoutchief' ); ?></p>
+						<?php endif; ?>
+
+						<ol class="cc-steps">
+							<?php foreach ( $app['steps'] as $i => $step ) : ?>
+								<li>
+									<span><?php echo esc_html( $step['text'] ); ?></span>
+									<?php if ( isset( $step['copy'] ) ) : ?>
+										<?php $field = 'cc-setup-' . $key . '-' . $i; ?>
+										<div class="cc-copy cc-setup__copy">
+											<input type="text" readonly class="cc-input cc-input--mono" id="<?php echo esc_attr( $field ); ?>" value="<?php echo esc_attr( $step['copy'] ); ?>" onclick="this.select()" aria-label="<?php echo esc_attr( $step['text'] ); ?>" />
+											<button type="button" class="cc-btn" data-cc-copy="<?php echo esc_attr( $field ); ?>"><?php echo self::icon( 'copy' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Copy', 'checkoutchief' ); ?></button>
+										</div>
+									<?php endif; ?>
+								</li>
+							<?php endforeach; ?>
+						</ol>
+						<?php if ( ! empty( $app['note'] ) ) : ?>
+							<p class="cc-setup__help cc-setup__note"><?php echo esc_html( $app['note'] ); ?></p>
+						<?php endif; ?>
+					</div>
+				<?php endforeach; ?>
+			</div>
+		</section>
+		<?php
+	}
+
+	/** Inline app logo from assets/images/apps. */
+	private static function app_icon( string $slug ): string {
+		$file = CHECKOUTCHIEF_DIR . 'assets/images/apps/' . sanitize_file_name( $slug ) . '.svg';
+		$svg  = is_readable( $file ) ? (string) file_get_contents( $file ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file.
+		return str_replace( '<svg ', '<svg aria-hidden="true" focusable="false" ', $svg );
 	}
 
 	private function render_check(): void {

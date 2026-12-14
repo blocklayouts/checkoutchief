@@ -307,3 +307,43 @@ body.cc-wp-page, .cc-wp-page #wpwrap, .cc-wp-page #wpcontent, .cc-wp-page #wpbod
 .cc-wp-page #wpbody-content { padding-bottom: 40px; }
 .cc-wp-page .wrap.cc-app { margin: 0 auto; }
 .cc-app .notice { margin: 0 0 var(--cc-space-4); }
+
+/* ---------- Connect an AI app: app cards in two columns, steps open below ---------- */
+.cc-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cc-space-3); }
+@media (max-width: 782px) { .cc-apps { grid-template-columns: minmax(0, 1fr); } }
+.cc-appcard {
+	display: flex; align-items: center; gap: var(--cc-space-4);
+	padding: var(--cc-space-4); border-radius: var(--cc-radius-lg);
+	background: var(--cc-surface-card); box-shadow: var(--cc-shadow-sm);
+	transition: box-shadow var(--cc-transition);
+}
+.cc-appcard.is-active { box-shadow: 0 0 0 1.5px var(--cc-accent); }
+.cc-appcard__logo { display: grid; place-items: center; width: 40px; height: 40px; flex: none; color: var(--cc-text); }
+.cc-appcard__logo svg { width: 32px; height: 32px; }
+.cc-appcard__logo--claude { color: #d97757; }
+.cc-appcard__logo--vscode { color: #007acc; }
+.cc-appcard__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cc-appcard__name { font-size: 14px; font-weight: var(--cc-weight-bold); color: var(--cc-text); }
+.cc-appcard__desc { color: var(--cc-text-secondary); font-size: var(--cc-text-sm); }
+.cc-app .cc-appcard .cc-btn { flex: none; }
+.cc-app .cc-appcard.is-active .cc-btn { background: var(--cc-brand-50); }
+
+.cc-setup { margin-top: var(--cc-space-4); padding: var(--cc-space-5); border-radius: var(--cc-radius-lg); background: var(--cc-surface-sunken); }
+.cc-setup[hidden] { display: none; }
+.cc-setup__head { display: flex; align-items: center; gap: var(--cc-space-3); margin-bottom: var(--cc-space-5); }
+.cc-setup__head .cc-appcard__logo { width: 32px; height: 32px; }
+.cc-setup__head .cc-appcard__logo svg { width: 26px; height: 26px; }
+.cc-app .cc-setup__head h3 { flex: 1; font-size: var(--cc-text-lg); }
+.cc-setup__head h3:focus { outline: none; }
+.cc-setup__quick {
+	display: flex; align-items: center; justify-content: space-between; gap: var(--cc-space-4); flex-wrap: wrap;
+	padding: var(--cc-space-4); margin-bottom: var(--cc-space-6);
+	border-radius: var(--cc-radius-lg); background: var(--cc-surface-card); box-shadow: var(--cc-shadow-sm);
+}
+.cc-app .cc-setup__label { font-weight: var(--cc-weight-bold); margin-bottom: var(--cc-space-3); }
+.cc-setup__quick .cc-setup__label { margin-bottom: 2px; }
+.cc-setup__help { color: var(--cc-text-secondary); font-size: var(--cc-text-sm); }
+.cc-app .cc-setup__quick .cc-btn svg { width: 16px; height: 16px; }
+.cc-setup .cc-steps span { display: block; padding-top: 2px; }
+.cc-setup__copy { margin-top: var(--cc-space-2); max-width: 640px; }
+.cc-app .cc-setup__note { margin-top: var(--cc-space-5); }

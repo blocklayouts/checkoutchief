@@ -309,6 +309,7 @@ body.cc-wp-page, .cc-wp-page #wpwrap, .cc-wp-page #wpcontent, .cc-wp-page #wpbod
 .cc-app .notice { margin: 0 0 var(--cc-space-4); }
 
 /* ---------- Connect an AI app: app cards in two columns, steps open below ---------- */
+.cc-connect__warning { margin-bottom: var(--cc-space-4); }
 .cc-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cc-space-3); }
 @media (max-width: 782px) { .cc-apps { grid-template-columns: minmax(0, 1fr); } }
 .cc-appcard {

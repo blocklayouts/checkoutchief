@@ -286,24 +286,7 @@ final class Admin {
 			$this->notice( sprintf( _n( '%d change is waiting for your approval. Review it on the Activity page.', '%d changes are waiting for your approval. Review them on the Activity page.', $waiting, 'checkoutchief' ), $waiting ), 'warning' );
 		}
 		?>
-		<section class="cc-card">
-			<div class="cc-card__header">
-				<h2><?php esc_html_e( 'Your connector address', 'checkoutchief' ); ?></h2>
-				<p><?php esc_html_e( 'Add a custom connector in your AI app and paste this address. No passwords or API keys to copy.', 'checkoutchief' ); ?></p>
-			</div>
-			<div class="cc-card__body">
-				<div class="cc-copy">
-					<input type="text" readonly class="cc-input cc-input--mono" id="cc-mcp-url" value="<?php echo esc_attr( $url ); ?>" onclick="this.select()" aria-label="<?php esc_attr_e( 'Connector address', 'checkoutchief' ); ?>" />
-					<button type="button" class="cc-btn cc-btn--primary" data-cc-copy="cc-mcp-url"><?php echo self::icon( 'copy' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><?php esc_html_e( 'Copy', 'checkoutchief' ); ?></button>
-				</div>
-				<?php if ( ! $reachable ) : ?>
-					<div style="height:16px"></div>
-					<?php $this->notice( __( 'Claude.ai and ChatGPT connect over the internet and need a public https address. This site is local or uses http, so web apps cannot reach it yet. Use a tunnel such as Cloudflare Tunnel or ngrok, or a desktop app such as Claude Desktop.', 'checkoutchief' ), 'warning' ); ?>
-				<?php endif; ?>
-			</div>
-		</section>
-
-		<?php $this->render_connect_apps( $url ); ?>
+		<?php $this->render_connect_apps( $url, $reachable ); ?>
 
 		<?php $this->render_check(); ?>
 
@@ -320,7 +303,7 @@ final class Admin {
 				<div class="cc-card__header"><h3><?php esc_html_e( 'How it works', 'checkoutchief' ); ?></h3></div>
 				<div class="cc-card__body">
 					<ol class="cc-steps">
-						<li><strong><?php esc_html_e( 'Add the connector', 'checkoutchief' ); ?></strong><span><?php esc_html_e( 'In your AI app, add a custom connector and paste the address above.', 'checkoutchief' ); ?></span></li>
+						<li><strong><?php esc_html_e( 'Add the connector', 'checkoutchief' ); ?></strong><span><?php esc_html_e( 'Pick your app under Connect an AI app and follow its steps.', 'checkoutchief' ); ?></span></li>
 						<li><strong><?php esc_html_e( 'Approve access', 'checkoutchief' ); ?></strong><span><?php esc_html_e( 'Sign in to this site and choose read only, or read and change.', 'checkoutchief' ); ?></span></li>
 						<li><strong><?php esc_html_e( 'Ask about your store', 'checkoutchief' ); ?></strong><span><?php esc_html_e( '"How were sales this week?" Before any change, the AI shows a preview and asks.', 'checkoutchief' ); ?></span></li>
 					</ol>
@@ -348,7 +331,7 @@ final class Admin {
 	 * "Connect an AI app": app cards in two columns. "Set up" opens that app's steps below the cards,
 	 * with a one-click button where the app supports an install link, and the manual steps.
 	 */
-	private function render_connect_apps( string $url ): void {
+	private function render_connect_apps( string $url, bool $reachable = true ): void {
 		$json    = JSON_UNESCAPED_SLASHES;
 		$claude  = add_query_arg(
 			array(
@@ -449,6 +432,9 @@ final class Admin {
 				<p><?php esc_html_e( 'Pick your app to see how to add this store. It takes about a minute.', 'checkoutchief' ); ?></p>
 			</div>
 			<div class="cc-card__body">
+				<?php if ( ! $reachable ) : ?>
+					<div class="cc-connect__warning"><?php $this->notice( __( 'Claude.ai and ChatGPT connect over the internet and need a public https address. This site is local or uses http, so web apps cannot reach it yet. Use a tunnel such as Cloudflare Tunnel or ngrok, or a desktop app such as Claude Desktop.', 'checkoutchief' ), 'warning' ); ?></div>
+				<?php endif; ?>
 				<div class="cc-apps">
 					<?php foreach ( $apps as $key => $app ) : ?>
 						<div class="cc-appcard" data-cc-app="<?php echo esc_attr( $key ); ?>">

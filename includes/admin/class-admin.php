@@ -886,51 +886,58 @@ final class Admin {
 	 * ------------------------------------------------------------------ */
 
 	public function render_tools(): void {
-		$tools  = Plugin::instance()->tools()->all();
+		$tools     = Plugin::instance()->tools()->all();
+		$read_only = (bool) Settings::get( 'read_only_mode' );
 		$groups = array(
 			array(
+				false,
 				__( 'Read your store', 'checkoutchief' ),
 				__( 'Look up products, orders, customers and sales. These tools never change anything.', 'checkoutchief' ),
 				array_filter( $tools, static fn( Tool $t ) => ! $t->is_write() ),
 			),
 			array(
+				$read_only,
 				__( 'Change your store', 'checkoutchief' ),
 				__( 'Make changes to your store. Every change still waits for your approval.', 'checkoutchief' ),
 				array_filter( $tools, static fn( Tool $t ) => $t->is_write() ),
 			),
 		);
 		$this->open( 'tools', __( 'Tools', 'checkoutchief' ), __( 'Choose which tools AI apps can use. A tool that is off is hidden from AI apps and cannot be used.', 'checkoutchief' ) );
-		if ( Settings::get( 'read_only_mode' ) ) {
-			$this->notice( __( 'Read-only mode is on, so the tools that change your store are blocked whatever you choose here.', 'checkoutchief' ), 'warning' );
-			echo '<div style="height:16px"></div>';
-		}
 		?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="checkoutchief_save_tools" />
 			<?php wp_nonce_field( 'checkoutchief_save_tools' ); ?>
-			<?php foreach ( $groups as list( $title, $desc, $list ) ) : ?>
+			<?php foreach ( $groups as list( $blocked, $title, $desc, $list ) ) : ?>
 				<?php
 				if ( ! $list ) {
 					continue;
 				}
 				?>
 				<section class="cc-section">
+					<?php if ( $blocked ) : ?>
+						<div class="cc-section__notice"><?php $this->notice( __( 'Read-only mode is on, so the tools that change your store are blocked whatever you choose here.', 'checkoutchief' ), 'warning' ); ?></div>
+					<?php endif; ?>
 					<div class="cc-section__intro">
 						<h2><?php echo esc_html( $title ); ?></h2>
 						<p><?php echo esc_html( $desc ); ?></p>
 					</div>
 					<div class="cc-card">
 						<?php foreach ( $list as $tool ) : ?>
-							<?php $field = 'cc-tool-' . $tool->name(); ?>
-							<div class="cc-setting">
+							<?php
+							$field  = 'cc-tool-' . $tool->name();
+							$locked = $read_only && $tool->is_write(); // Read-only mode blocks every change tool.
+							?>
+							<div class="cc-setting<?php echo $locked ? ' is-disabled' : ''; ?>">
 								<div class="cc-setting__text">
 									<label class="cc-setting__title" for="<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $tool->title() ); ?></label>
 									<p class="cc-setting__desc"><?php echo esc_html( self::tool_summary( $tool ) ); ?></p>
 									<p class="cc-setting__desc"><code><?php echo esc_html( $tool->name() ); ?></code></p>
 								</div>
 								<div class="cc-setting__control">
-									<input type="hidden" name="tools_listed[]" value="<?php echo esc_attr( $tool->name() ); ?>" />
-									<label class="cc-switch"><input id="<?php echo esc_attr( $field ); ?>" type="checkbox" name="enabled_tools[]" value="<?php echo esc_attr( $tool->name() ); ?>" <?php checked( Tool_Registry::is_enabled( $tool->name() ) ); ?> /><span></span></label>
+									<?php if ( ! $locked ) : // A disabled switch is not sent, so a locked tool keeps its saved state. ?>
+										<input type="hidden" name="tools_listed[]" value="<?php echo esc_attr( $tool->name() ); ?>" />
+									<?php endif; ?>
+									<label class="cc-switch"><input id="<?php echo esc_attr( $field ); ?>" type="checkbox" name="enabled_tools[]" value="<?php echo esc_attr( $tool->name() ); ?>" <?php checked( Tool_Registry::is_enabled( $tool->name() ) ); ?> <?php disabled( $locked ); ?> /><span></span></label>
 								</div>
 							</div>
 						<?php endforeach; ?>

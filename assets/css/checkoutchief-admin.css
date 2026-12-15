@@ -166,7 +166,10 @@
 .cc-section:first-child { padding-top: 0; }
 .cc-section__intro h2 { font-size: var(--cc-text-lg); }
 .cc-section__intro p { color: var(--cc-text-secondary); margin-top: var(--cc-space-2); }
+/* A notice across the whole section, above its intro and card. */
+.cc-section__notice { grid-column: 1 / -1; margin-bottom: calc(var(--cc-space-4) - var(--cc-space-8)); }
 @media (max-width: 900px) { .cc-section { grid-template-columns: minmax(0, 1fr); gap: var(--cc-space-4); } }
+@media (max-width: 900px) { .cc-section__notice { margin-bottom: 0; } }
 .cc-form-actions { display: flex; justify-content: flex-end; gap: var(--cc-space-2); padding-top: var(--cc-space-6); border-top: 1px solid var(--cc-border); }
 
 /* Field row inside a panel: label and help on the left, control on the right. */
@@ -240,6 +243,14 @@
 .cc-switch input:checked + span { background: var(--cc-accent); border-color: var(--cc-accent); }
 .cc-switch input:checked + span::after { transform: translateX(16px); background: #fff; }
 .cc-switch input:focus-visible + span { box-shadow: 0 0 0 1.5px #fff, 0 0 0 3px var(--cc-accent); }
+/* WordPress sets disabled checkboxes to opacity .7 (and draws a tick), which would show the real checkbox over the switch. */
+.cc-switch input[type="checkbox"]:disabled, .cc-switch input[type="checkbox"]:disabled:checked::before { opacity: 0; cursor: not-allowed; }
+.cc-switch input:disabled + span { border-color: var(--cc-ink-400); background: var(--cc-ink-100); }
+.cc-switch input:disabled + span::after { background: var(--cc-ink-400); }
+.cc-switch input:disabled:checked + span { background: var(--cc-ink-400); border-color: var(--cc-ink-400); }
+.cc-switch input:disabled:checked + span::after { background: #fff; }
+/* A setting that cannot be changed right now, for example change tools in read-only mode. */
+.cc-setting.is-disabled .cc-setting__text { opacity: 0.55; }
 
 /* ---------- Notice (WordPress Notice: colored left bar) ---------- */
 .cc-notice { display: flex; gap: var(--cc-space-2); padding: var(--cc-space-3) var(--cc-space-4); border-left: 4px solid var(--cc-accent); background: var(--cc-brand-50); color: var(--cc-text); }

@@ -5,7 +5,7 @@ Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
 Requires Plugins: woocommerce
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,7 +51,7 @@ A connection check finds the usual reasons AI apps cannot connect (hidden sign-i
 
 1. Install and activate WooCommerce.
 2. Install CheckoutChief from Plugins → Add New, or upload the plugin folder to `/wp-content/plugins/`, then activate it.
-3. Open CheckoutChief → Overview and copy your connector address.
+3. Open CheckoutChief → Overview, pick your AI app under Connect an AI app and follow its steps.
 4. In your AI app, add a custom connector (also called an MCP server) and paste the address.
 5. Sign in to your store when asked, choose read only or read and change, and approve.
 
@@ -109,6 +109,11 @@ CheckoutChief stores, in your WordPress database:
 CheckoutChief does not send data to the plugin authors or to any third party. Data you request through an AI app is sent to that AI app's provider.
 
 == Changelog ==
+
+= 1.1.0 =
+* New: "Connect an AI app" on the Overview page, with step-by-step setup for Claude, ChatGPT, Claude Code, Cursor, VS Code and other MCP apps, and one-click links for Claude, Cursor and VS Code.
+* New: Tools page. Turn off any tool you do not want AI apps to use. Turned-off tools are hidden from AI apps and refused if called.
+* Changed: the connector address now appears in each app's setup steps instead of its own card.
 
 = 1.0.0 =
 * Initial release

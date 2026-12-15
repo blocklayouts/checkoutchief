@@ -15,6 +15,7 @@ use CheckoutChief\Oauth\Oauth_Server;
 use CheckoutChief\Plugin;
 use CheckoutChief\Settings;
 use CheckoutChief\Tools\Tool;
+use CheckoutChief\Tools\Tool_Registry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -28,6 +29,7 @@ final class Admin {
 		'overview' => array( 'checkoutchief', 'Overview' ),
 		'apps'     => array( 'checkoutchief-apps', 'Connected apps' ),
 		'activity' => array( 'checkoutchief-activity', 'Activity' ),
+		'tools'    => array( 'checkoutchief-tools', 'Tools' ),
 		'settings' => array( 'checkoutchief-settings', 'Settings' ),
 	);
 
@@ -39,6 +41,7 @@ final class Admin {
 		add_action( 'admin_post_checkoutchief_revoke', array( $this, 'handle_revoke' ) );
 		add_action( 'admin_post_checkoutchief_undo', array( $this, 'handle_undo' ) );
 		add_action( 'admin_post_checkoutchief_diagnose', array( $this, 'handle_diagnose' ) );
+		add_action( 'admin_post_checkoutchief_save_tools', array( $this, 'handle_save_tools' ) );
 		add_action( 'admin_post_checkoutchief_clear_debug', array( $this, 'handle_clear_debug' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( CHECKOUTCHIEF_FILE ), array( $this, 'action_links' ) );
 	}
@@ -61,6 +64,7 @@ final class Admin {
 			'overview' => __( 'Overview', 'checkoutchief' ),
 			'apps'     => __( 'Connected apps', 'checkoutchief' ),
 			'activity' => __( 'Activity', 'checkoutchief' ),
+			'tools'    => __( 'Tools', 'checkoutchief' ),
 			'settings' => __( 'Settings', 'checkoutchief' ),
 		);
 		foreach ( self::PAGES as $key => $page ) {
@@ -161,6 +165,26 @@ final class Admin {
 		exit;
 	}
 
+	public function handle_save_tools(): void {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'checkoutchief' ), 403 );
+		}
+		check_admin_referer( 'checkoutchief_save_tools' );
+
+		$known   = array_keys( Plugin::instance()->tools()->all() );
+		$listed  = isset( $_POST['tools_listed'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['tools_listed'] ) ) : array();
+		$enabled = isset( $_POST['enabled_tools'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['enabled_tools'] ) ) : array();
+		$listed  = array_intersect( $listed, $known );
+
+		// Tools that were not on the page (for example locked Pro tools) keep their state.
+		$disabled = array_diff( Tool_Registry::disabled_names(), $listed );
+		$disabled = array_merge( $disabled, array_diff( $listed, $enabled ) );
+		update_option( Tool_Registry::DISABLED_OPTION, array_values( array_unique( $disabled ) ), false );
+
+		wp_safe_redirect( self::url( 'tools', array( 'cc_msg' => 'tools_saved' ) ) );
+		exit;
+	}
+
 	public function handle_diagnose(): void {
 		if ( ! current_user_can( self::CAP ) ) {
 			wp_die( esc_html__( 'You are not allowed to do this.', 'checkoutchief' ), 403 );
@@ -185,6 +209,7 @@ final class Admin {
 			'overview' => __( 'Overview', 'checkoutchief' ),
 			'apps'     => __( 'Connected apps', 'checkoutchief' ),
 			'activity' => __( 'Activity', 'checkoutchief' ),
+			'tools'    => __( 'Tools', 'checkoutchief' ),
 			'settings' => __( 'Settings', 'checkoutchief' ),
 		);
 		?>
@@ -244,6 +269,7 @@ final class Admin {
 			'undone'      => array( 'success', __( 'The change was undone.', 'checkoutchief' ) ),
 			'undo_failed' => array( 'danger', __( 'This change could not be undone. The product or order may no longer exist.', 'checkoutchief' ) ),
 			'saved'       => array( 'success', __( 'Settings saved.', 'checkoutchief' ) ),
+			'tools_saved' => array( 'success', __( 'Tools saved. AI apps see the change the next time they load their tools.', 'checkoutchief' ) ),
 		);
 		if ( isset( $messages[ $msg ] ) ) {
 			$this->notice( $messages[ $msg ][1], $messages[ $msg ][0] );
@@ -270,7 +296,7 @@ final class Admin {
 		$url       = Oauth_Server::mcp_url();
 		$host      = (string) wp_parse_url( $url, PHP_URL_HOST );
 		$reachable = str_starts_with( $url, 'https://' ) && ! preg_match( '/(^localhost$|\.local$|\.test$|^127\.)/', $host );
-		$tools     = Plugin::instance()->tools()->all();
+		$tools     = Plugin::instance()->tools()->enabled();
 		$writes    = array_values( array_map( static fn( Tool $t ) => $t->name(), array_filter( $tools, static fn( Tool $t ) => $t->is_write() ) ) );
 		$week      = Audit_Log::counts( 7, $writes );
 		$apps      = count( Oauth_Server::connections() );
@@ -858,6 +884,73 @@ final class Admin {
 	/* ------------------------------------------------------------------
 	 * Settings
 	 * ------------------------------------------------------------------ */
+
+	public function render_tools(): void {
+		$tools  = Plugin::instance()->tools()->all();
+		$groups = array(
+			array(
+				__( 'Read your store', 'checkoutchief' ),
+				__( 'Look up products, orders, customers and sales. These tools never change anything.', 'checkoutchief' ),
+				array_filter( $tools, static fn( Tool $t ) => ! $t->is_write() ),
+			),
+			array(
+				__( 'Change your store', 'checkoutchief' ),
+				__( 'Make changes to your store. Every change still waits for your approval.', 'checkoutchief' ),
+				array_filter( $tools, static fn( Tool $t ) => $t->is_write() ),
+			),
+		);
+		$this->open( 'tools', __( 'Tools', 'checkoutchief' ), __( 'Choose which tools AI apps can use. A tool that is off is hidden from AI apps and cannot be used.', 'checkoutchief' ) );
+		if ( Settings::get( 'read_only_mode' ) ) {
+			$this->notice( __( 'Read-only mode is on, so the tools that change your store are blocked whatever you choose here.', 'checkoutchief' ), 'warning' );
+			echo '<div style="height:16px"></div>';
+		}
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="checkoutchief_save_tools" />
+			<?php wp_nonce_field( 'checkoutchief_save_tools' ); ?>
+			<?php foreach ( $groups as list( $title, $desc, $list ) ) : ?>
+				<?php
+				if ( ! $list ) {
+					continue;
+				}
+				?>
+				<section class="cc-section">
+					<div class="cc-section__intro">
+						<h2><?php echo esc_html( $title ); ?></h2>
+						<p><?php echo esc_html( $desc ); ?></p>
+					</div>
+					<div class="cc-card">
+						<?php foreach ( $list as $tool ) : ?>
+							<?php $field = 'cc-tool-' . $tool->name(); ?>
+							<div class="cc-setting">
+								<div class="cc-setting__text">
+									<label class="cc-setting__title" for="<?php echo esc_attr( $field ); ?>"><?php echo esc_html( $tool->title() ); ?></label>
+									<p class="cc-setting__desc"><?php echo esc_html( self::tool_summary( $tool ) ); ?></p>
+									<p class="cc-setting__desc"><code><?php echo esc_html( $tool->name() ); ?></code></p>
+								</div>
+								<div class="cc-setting__control">
+									<input type="hidden" name="tools_listed[]" value="<?php echo esc_attr( $tool->name() ); ?>" />
+									<label class="cc-switch"><input id="<?php echo esc_attr( $field ); ?>" type="checkbox" name="enabled_tools[]" value="<?php echo esc_attr( $tool->name() ); ?>" <?php checked( Tool_Registry::is_enabled( $tool->name() ) ); ?> /><span></span></label>
+								</div>
+							</div>
+						<?php endforeach; ?>
+					</div>
+				</section>
+			<?php endforeach; ?>
+
+			<div class="cc-form-actions">
+				<button type="submit" class="cc-btn cc-btn--primary"><?php esc_html_e( 'Save tools', 'checkoutchief' ); ?></button>
+			</div>
+		</form>
+		<?php
+		$this->close();
+	}
+
+	/** First sentence of a tool's description, which is written for the AI. */
+	private static function tool_summary( Tool $tool ): string {
+		$parts = preg_split( '/(?<=\.)\s+/', $tool->description(), 2 );
+		return (string) ( $parts[0] ?? '' );
+	}
 
 	public function render_settings(): void {
 		$s    = Settings::all();

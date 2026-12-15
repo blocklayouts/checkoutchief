@@ -16,6 +16,7 @@ foreach ( array( 'clients', 'tokens', 'log', 'approvals' ) as $checkoutchief_tab
 }
 
 delete_option( 'checkoutchief_settings' );
+delete_option( 'checkoutchief_disabled_tools' );
 delete_option( 'checkoutchief_db_version' );
 delete_option( 'checkoutchief_clients_seen' );
 delete_option( 'checkoutchief_debug_log' );

@@ -52,6 +52,9 @@ final class Abilities {
 				'category'            => self::CATEGORY,
 				'input_schema'        => $tool->input_schema(),
 				'execute_callback'    => static function ( $input = null ) use ( $tool ) {
+					if ( ! Tool_Registry::is_enabled( $tool->name() ) ) {
+						return new \WP_Error( 'checkoutchief_tool_off', __( 'This tool is turned off in CheckoutChief.', 'checkoutchief' ) );
+					}
 					if ( $tool->is_write() && Settings::get( 'read_only_mode' ) ) {
 						return new \WP_Error( 'checkoutchief_read_only', __( 'CheckoutChief is in read-only mode.', 'checkoutchief' ) );
 					}

@@ -320,7 +320,7 @@ final class Mcp_Server {
 	 */
 	private function available_tools( array $token ): array {
 		$can_write = Oauth_Server::has_scope( $token, Oauth_Server::SCOPE_WRITE ) && ! Settings::get( 'read_only_mode' );
-		return array_values( array_filter( $this->tools->all(), static fn( Tool $t ) => $can_write || ! $t->is_write() ) );
+		return array_values( array_filter( $this->tools->enabled(), static fn( Tool $t ) => $can_write || ! $t->is_write() ) );
 	}
 
 	private function call_tool( $id, array $params, array $token ): array {
@@ -340,6 +340,12 @@ final class Mcp_Server {
 			'user_id'   => (int) $token['user_id'],
 			'client_id' => (string) $token['client_id'],
 		);
+
+		if ( ! Tool_Registry::is_enabled( $name ) ) {
+			$reason = 'The store owner has turned off this tool in CheckoutChief, so it cannot be used.';
+			Audit_Log::record( $log + array( 'status' => Audit_Log::STATUS_DENIED, 'summary' => $reason ) );
+			return $this->result( $id, $this->tool_error( $reason ) );
+		}
 
 		if ( $tool->is_write() && ! in_array( $tool, $this->available_tools( $token ), true ) ) {
 			$reason = Settings::get( 'read_only_mode' )

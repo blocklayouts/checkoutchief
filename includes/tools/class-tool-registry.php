@@ -49,6 +49,28 @@ final class Tool_Registry {
 		return $this->tools;
 	}
 
+	/** Option holding the names of tools the store owner turned off. */
+	const DISABLED_OPTION = 'checkoutchief_disabled_tools';
+
+	/** @return string[] Names of the tools that are turned off. */
+	public static function disabled_names(): array {
+		$names = get_option( self::DISABLED_OPTION, array() );
+		return is_array( $names ) ? array_values( array_filter( array_map( 'strval', $names ) ) ) : array();
+	}
+
+	public static function is_enabled( string $name ): bool {
+		return ! in_array( $name, self::disabled_names(), true );
+	}
+
+	/**
+	 * Tools the store owner has not turned off on the Tools page.
+	 *
+	 * @return array<string, Tool>
+	 */
+	public function enabled(): array {
+		return array_filter( $this->all(), static fn( Tool $t ) => self::is_enabled( $t->name() ) );
+	}
+
 	public function get( string $name ): ?Tool {
 		return $this->all()[ $name ] ?? null;
 	}

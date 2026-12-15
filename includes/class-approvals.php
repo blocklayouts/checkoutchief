@@ -237,6 +237,9 @@ final class Approvals {
 	}
 
 	private static function approve( array $row, Write_Tool $tool ): array {
+		if ( ! Tools\Tool_Registry::is_enabled( $tool->name() ) ) {
+			return self::decide( $row, self::FAILED, array( 'error' => __( 'This tool is turned off on the Tools page, so the change was not made.', 'checkoutchief' ) ) );
+		}
 		if ( Settings::get( 'read_only_mode' ) ) {
 			return self::decide( $row, self::FAILED, array( 'error' => __( 'Read-only mode is on, so no changes can be made. Turn it off in CheckoutChief settings first.', 'checkoutchief' ) ) );
 		}

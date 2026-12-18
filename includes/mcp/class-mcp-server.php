@@ -196,8 +196,8 @@ final class Mcp_Server {
 
 	/**
 	 * Tool definitions for tools/list. For AI apps that show MCP Apps cards, write tools point to the
-	 * approval card, and the app-only decision tool is added. Hosts must hide app-only tools from the
-	 * AI and only let the card call them (MCP Apps spec, visibility "app").
+	 * approval card, and the app-only tool the card uses to deny is added. It cannot approve:
+	 * approving always needs the approval page on this site.
 	 */
 	private function list_tools( array $token ): array {
 		$cards = self::supports_cards( $token );
@@ -218,24 +218,23 @@ final class Mcp_Server {
 		if ( $cards && Oauth_Server::has_scope( $token, Oauth_Server::SCOPE_WRITE ) ) {
 			$defs[] = array(
 				'name'        => self::DECIDE_TOOL,
-				'title'       => 'Approve or deny a change',
-				'description' => 'Used only by the CheckoutChief approval card when the store owner clicks Approve or Deny.',
+				'title'       => 'Deny a change',
+				'description' => 'Used only by the CheckoutChief approval card when the store owner clicks Deny. Changes can only be approved on the store owner\'s WordPress site.',
 				'inputSchema' => array(
 					'type'                 => 'object',
 					'properties'           => array(
 						'approval_id' => array( 'type' => 'string' ),
-						'secret'      => array( 'type' => 'string' ),
 						'decision'    => array(
 							'type' => 'string',
-							'enum' => array( 'approve', 'deny' ),
+							'enum' => array( 'deny' ),
 						),
 					),
-					'required'             => array( 'approval_id', 'secret', 'decision' ),
+					'required'             => array( 'approval_id', 'decision' ),
 					'additionalProperties' => false,
 				),
 				'annotations' => array(
 					'readOnlyHint'    => false,
-					'destructiveHint' => true,
+					'destructiveHint' => false,
 					'openWorldHint'   => false,
 				),
 				'_meta'       => array( 'ui' => array( 'visibility' => array( 'app' ) ) ),
@@ -245,25 +244,23 @@ final class Mcp_Server {
 	}
 
 	/**
-	 * The approval card's decision, sent by the card (never listed for the AI). The one-time secret
-	 * only exists in the _meta of the approval request, which hosts give to the card, not to the AI.
+	 * The approval card's Deny button (app-only, hidden from the AI). Approving is refused here:
+	 * it needs the approval page on this site, with the owner signed in to WordPress.
 	 */
 	private function decide_from_card( $id, array $args, array $token ): array {
 		if ( ! Oauth_Server::has_scope( $token, Oauth_Server::SCOPE_WRITE ) ) {
 			return $this->result( $id, $this->tool_error( 'This connection was approved for reading only.' ) );
 		}
 		$decision = (string) ( $args['decision'] ?? '' );
-		if ( ! in_array( $decision, array( 'approve', 'deny' ), true ) ) {
-			return $this->result( $id, $this->tool_error( 'Unknown decision.' ) );
+		if ( 'deny' !== $decision ) {
+			return $this->result( $id, $this->tool_error( 'Changes can only be approved on the approval page on the store\'s WordPress site.' ) );
 		}
-		$outcome = \CheckoutChief\Approvals::decide_from_card(
+		$outcome = \CheckoutChief\Approvals::deny_from_card(
 			array(
 				'user_id'   => (int) $token['user_id'],
 				'client_id' => (string) $token['client_id'],
 			),
-			(string) ( $args['approval_id'] ?? '' ),
-			(string) ( $args['secret'] ?? '' ),
-			'approve' === $decision
+			(string) ( $args['approval_id'] ?? '' )
 		);
 		return $this->result(
 			$id,
@@ -406,7 +403,7 @@ final class Mcp_Server {
 			Audit_Log::record( $log + array( 'status' => Audit_Log::STATUS_OK, 'summary' => $tool->title() ) );
 		}
 
-		// _meta (the approval card's data and one-time secret) goes to the card only, never into the
+		// _meta (what the approval card shows) goes to the card only, never into the
 		// text or structured content the AI reads.
 		$meta = isset( $output['_meta'] ) && is_array( $output['_meta'] ) ? $output['_meta'] : null;
 		unset( $output['_meta'] );

@@ -25,8 +25,9 @@ Paste one address into your AI app, sign in to your store and approve. CheckoutC
 
 The AI can never change your store on its own. When it wants to edit a product or an order, you see exactly what will change, from the old value to the new one, and approve or deny:
 
-* In AI apps that support interactive cards, an approval card appears right in the chat.
-* Everywhere else, you get a link to an approval page on your own site.
+* You approve on an approval page on your own site, signed in to WordPress, so no AI app can approve for you.
+* In AI apps that support interactive cards, an approval card shows the changes right in the chat. Its Approve button opens that page, and you can deny from the chat.
+* Everywhere else, you get a link to the approval page.
 
 Nothing changes until you approve. If the store changed after the AI asked, the request is refused instead of overwriting newer edits.
 
@@ -69,7 +70,7 @@ Only what the AI asks for through the tools you allowed: products, orders, custo
 
 = Can the AI change my store without asking? =
 
-No. Every change needs your approval in the approval card or on the approval page, while you are signed in to your store. You can also turn on read-only mode to block all changes.
+No. Every change needs your approval on the approval page on your site, while you are signed in to your store. Neither the AI nor the AI app can approve for you. You can also turn on read-only mode to block all changes.
 
 = Who can connect an AI app? =
 
@@ -85,16 +86,39 @@ Web AI apps connect over the internet and need a public https address. Local dev
 
 = Why do I get a link instead of an approval card? =
 
-Not every AI app can show interactive cards yet. The link works in every app and is just as safe.
+Not every AI app can show interactive cards yet. The link opens the same approval page the card's Approve button opens.
 
 == Screenshots ==
 
 1. Overview: your connector address and activity at a glance.
 2. Connecting an AI app: you choose read only, or read and change.
-3. The approval card in the chat: what will change, with Approve and Deny.
+3. The approval card in the chat: what will change. Approve opens the approval page on your site.
 4. The approval page on your site, for apps without cards.
 5. Activity log with undo.
 6. Settings: read-only mode, customer privacy and troubleshooting.
+
+== External services ==
+
+CheckoutChief does not call any outside service by itself. It answers requests from AI apps that you connect, and the data in each answer goes to that app and to the company that runs it.
+
+= AI apps you connect =
+
+* What is sent: the answers to what you ask in the app, using only the tools you allow. This can include product details, order details, sales totals, and customer names with their city, region and country. Customer emails, phone numbers and street addresses are masked unless you turn on Settings → Customer privacy → Share customer contact details.
+* When: only after you connect the app and approve it on your site, and only when the app calls a tool. You can disconnect an app, limit it to reading, or turn off tools at any time.
+* Who receives it: the provider of the app you connect, under their terms and privacy policy. For the apps the plugin has setup steps for:
+  * Claude and Claude Code, by Anthropic: [Terms of Service](https://www.anthropic.com/legal/consumer-terms), [Commercial Terms](https://www.anthropic.com/legal/commercial-terms), [Privacy Policy](https://www.anthropic.com/legal/privacy)
+  * ChatGPT, by OpenAI: [Terms of Use](https://openai.com/policies/terms-of-use/), [Privacy Policy](https://openai.com/policies/privacy-policy/)
+  * Cursor, by Anysphere: [Terms of Service](https://cursor.com/terms-of-service), [Privacy Policy](https://cursor.com/privacy)
+  * VS Code with GitHub Copilot, by Microsoft: [VS Code license](https://code.visualstudio.com/license), [GitHub Copilot terms](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features), [Microsoft Privacy Statement](https://www.microsoft.com/en-us/privacy/privacystatement)
+  * Any other MCP app you connect: see that app's own terms and privacy policy.
+
+= Setup buttons =
+
+On CheckoutChief → Overview, the setup buttons for Claude, ChatGPT, Cursor and VS Code open that app. The Cursor and VS Code buttons pass your store's connector address (your site address followed by /wp-json/checkoutchief/v1/mcp) to the app, so it can be added for you. Nothing is sent until you click a button, and no store data is included.
+
+= Connection check =
+
+The connection check on CheckoutChief → Overview sends test requests from your site to your own site's address, to find hosting problems. It does not contact any outside service.
 
 == Privacy ==
 
@@ -106,7 +130,7 @@ CheckoutChief stores, in your WordPress database:
 * Change requests waiting for approval.
 * Optional: a troubleshooting log of AI app requests, only while you have it turned on.
 
-CheckoutChief does not send data to the plugin authors or to any third party. Data you request through an AI app is sent to that AI app's provider.
+CheckoutChief has no servers of its own and never sends data to the plugin authors. Store data leaves your site only when an AI app you connected asks for it, as described under External services.
 
 == Changelog ==
 

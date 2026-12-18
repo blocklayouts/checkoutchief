@@ -40,6 +40,7 @@
 	.status { padding: 10px 12px; border-left: 4px solid var(--accent); margin: 0 0 12px; border-radius: 0; }
 	.status.ok { border-color: var(--ok); background: var(--ok-bg); }
 	.status.bad { border-color: var(--bad); background: var(--bad-bg); }
+	p.hint { margin: 10px 0 0; font-size: 12px; }
 	@media (max-width: 460px) { a.link { margin-left: 0; flex-basis: 100%; } th:first-child, td:first-child { width: 76px; } th, td { padding: 8px 10px; } }
 </style>
 </head>
@@ -186,40 +187,35 @@
 		root.appendChild(el('p', 'muted', 'Nothing changes until you approve. This request expires at ' + a.expires_at + '.'));
 
 		var row = el('div', 'row');
-		var approve = el('button', 'approve', state.busy ? 'Applying…' : 'Approve and apply');
-		var deny = el('button', 'deny', 'Deny');
-		approve.disabled = deny.disabled = state.busy || !a.secret;
-		approve.onclick = function () { decide(true); };
-		deny.onclick = function () { decide(false); };
+		var approve = el('button', 'approve', 'Approve on your site');
+		var deny = el('button', 'deny', state.busy ? 'Denying…' : 'Deny');
+		approve.disabled = state.busy || !a.approve_url;
+		deny.disabled = state.busy;
+		approve.onclick = function () { openLink(a.approve_url); };
+		deny.onclick = denyChange;
 		row.appendChild(approve); row.appendChild(deny);
-		if (a.approve_url) {
-			var link = el('a', 'link', 'Review on your site');
-			link.onclick = function () { openLink(a.approve_url); };
-			row.appendChild(link);
-		}
 		root.appendChild(row);
+		root.appendChild(el('p', 'muted hint', 'Approve opens the approval page on your store, where you confirm while signed in. Then tell the assistant you approved it.'));
 		sized();
 	}
 
-	/* ---------- The decision ---------- */
-	function decide(approve) {
+	/* ---------- Deny (approving happens only on the store's approval page) ---------- */
+	function denyChange() {
 		var a = state.approval;
 		if (!a || state.busy) { return; }
 		state.busy = true; render();
-		send('tools/call', { name: DECIDE_TOOL, arguments: { approval_id: a.id, secret: a.secret, decision: approve ? 'approve' : 'deny' } })
+		send('tools/call', { name: DECIDE_TOOL, arguments: { approval_id: a.id, decision: 'deny' } })
 			.then(function (res) {
 				var data = (res && res.structuredContent) || {};
 				var text = data.message || ((res && res.content && res.content[0] && res.content[0].text) || '');
 				if (res && res.isError) {
 					state.outcome = { ok: false, title: 'Not applied', text: text, next: 'Nothing was changed.' };
-				} else if (data.status === 'denied') {
-					state.outcome = { ok: true, kind: '', title: 'Denied', text: 'Nothing was changed.', next: 'You can tell the assistant you denied it.' };
 				} else {
-					state.outcome = { ok: true, title: 'Change applied', text: text, next: 'Tell the assistant you approved it. You can undo this from CheckoutChief → Activity.' };
+					state.outcome = { ok: true, kind: '', title: 'Denied', text: 'Nothing was changed.', next: 'You can tell the assistant you denied it.' };
 				}
 			})
 			.catch(function () {
-				state.outcome = { ok: false, title: 'Could not reach your store', text: 'The chat app did not pass the decision on.', next: 'Use the approval page on your site instead.' };
+				state.outcome = { ok: false, title: 'Could not reach your store', text: 'The chat app did not pass the request on.', next: 'Use the approval page on your site instead.' };
 			})
 			.then(function () { state.busy = false; render(); });
 	}

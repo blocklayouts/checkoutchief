@@ -6,7 +6,8 @@
  * URLs (MCP and OAuth endpoints, discovery documents, consent and approval pages):
  *
  * - Throws away stray output (PHP notices, blank lines, BOMs, debug echoes from other plugins)
- *   before the REST API sends our JSON, so it cannot corrupt what an AI app reads.
+ *   before the REST API sends our JSON, so it cannot corrupt what an AI app reads. The output
+ *   buffer this opens is always closed: when the REST API serves the response, or at shutdown.
  * - Recovers the Authorization header on hosts that hide it from PHP (common with Apache + CGI).
  * - Tells page caches never to cache these responses.
  *
@@ -50,6 +51,7 @@ final class Request_Guard {
 		ob_start();
 		self::$buffer_level = ob_get_level();
 		add_filter( 'rest_pre_serve_request', array( self::class, 'discard_stray_output' ), 0 );
+		add_action( 'shutdown', array( self::class, 'close_buffer' ), 0 );
 		add_filter( 'rest_post_dispatch', array( self::class, 'no_store_headers' ), 10, 3 );
 	}
 
@@ -57,7 +59,7 @@ final class Request_Guard {
 	 * Is this request for one of CheckoutChief's URLs?
 	 */
 	public static function is_own_request(): bool {
-		$uri = isset( $_SERVER['REQUEST_URI'] ) ? rawurldecode( (string) wp_unslash( $_SERVER['REQUEST_URI'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only match.
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? rawurldecode( sanitize_url( wp_unslash( $_SERVER['REQUEST_URI'] ) ) ) : '';
 		foreach ( array( '/checkoutchief/v1/', 'rest_route=/checkoutchief/', '/.well-known/oauth-', '/.well-known/openid-configuration', '/checkoutchief/authorize', '/checkoutchief/approve' ) as $needle ) {
 			if ( false !== strpos( $uri, $needle ) ) {
 				return true;
@@ -77,7 +79,7 @@ final class Request_Guard {
 			return;
 		}
 		if ( ! empty( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ) {
-			$_SERVER['HTTP_AUTHORIZATION'] = $_SERVER['REDIRECT_HTTP_AUTHORIZATION']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- copied as-is, validated where used.
+			$_SERVER['HTTP_AUTHORIZATION'] = sanitize_text_field( wp_unslash( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) );
 			self::$auth_source             = 'REDIRECT_HTTP_AUTHORIZATION';
 			return;
 		}
@@ -89,7 +91,7 @@ final class Request_Guard {
 		}
 		foreach ( $headers as $name => $value ) {
 			if ( 'authorization' === strtolower( (string) $name ) && '' !== (string) $value ) {
-				$_SERVER['HTTP_AUTHORIZATION'] = (string) $value;
+				$_SERVER['HTTP_AUTHORIZATION'] = sanitize_text_field( (string) $value );
 				self::$auth_source             = 'getallheaders';
 				return;
 			}
@@ -101,16 +103,29 @@ final class Request_Guard {
 	}
 
 	/**
-	 * Drops anything printed before the REST API sends our JSON. Only touches the buffer we opened.
+	 * Drops anything printed before the REST API sends our JSON and closes the buffer we opened.
+	 * Only touches our own buffer, and only when no other buffer was opened on top of it.
 	 *
 	 * @param mixed $served Passed through unchanged.
 	 * @return mixed
 	 */
 	public static function discard_stray_output( $served ) {
 		if ( self::$buffer_level > 0 && ob_get_level() === self::$buffer_level ) {
-			ob_clean();
+			ob_end_clean();
+			self::$buffer_level = 0;
 		}
 		return $served;
+	}
+
+	/**
+	 * Closes our buffer, keeping its output, on requests that did not go through the REST API
+	 * (consent and approval pages, discovery documents).
+	 */
+	public static function close_buffer(): void {
+		if ( self::$buffer_level > 0 && ob_get_level() === self::$buffer_level ) {
+			ob_end_flush();
+		}
+		self::$buffer_level = 0;
 	}
 
 	/**

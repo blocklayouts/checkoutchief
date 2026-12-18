@@ -3,10 +3,11 @@
  * Human approval for every change.
  *
  * A write tool never changes the store when the AI calls it. The call stores an approval request
- * and returns a link. The store owner approves in the in-chat approval card (MCP Apps hosts) or on
- * the approval page on this site, after seeing the exact changes. The change then runs, logged with
- * undo. The AI cannot approve on its own: the page needs a signed-in WordPress session and a nonce,
- * and the card needs a one-time secret that is kept out of the AI's context.
+ * and returns a link. The store owner approves on the approval page on this site, after seeing the
+ * exact changes; in AI apps that show MCP Apps cards, the in-chat card shows the changes and its
+ * Approve button opens that page. The change then runs, logged with undo. Only the approval page can
+ * approve: it needs a signed-in WordPress session and a nonce, which neither the AI nor the AI app
+ * has. The card can only deny.
  *
  * @package CheckoutChief
  */
@@ -120,9 +121,8 @@ final class Approvals {
 	}
 
 	/**
-	 * The reply for a pending request. With $card, the AI app can show the in-chat approval card:
-	 * a fresh one-time secret goes into the result's _meta, which MCP Apps hosts pass to the card
-	 * and keep out of the AI's context. Only the card can then approve, through an app-only tool.
+	 * The reply for a pending request. With $card, the result's _meta carries what the in-chat
+	 * approval card shows. It holds nothing that can approve: Approve opens the approval page.
 	 */
 	private static function pending_reply( array $row, bool $card = false ): array {
 		$preview = (array) json_decode( (string) $row['preview'], true );
@@ -130,7 +130,7 @@ final class Approvals {
 		$reply   = array(
 			'status'       => 'approval_required',
 			'message'      => ( $card
-				? 'Nothing has been changed yet. The store owner must approve this change. An approval card with Approve and Deny buttons is shown to the user in this chat; they can also open this link: ' . $url
+				? 'Nothing has been changed yet. The store owner must approve this change on their WordPress site. An approval card is shown to the user in this chat; its Approve button opens this link: ' . $url
 				: 'Nothing has been changed yet. The store owner must approve this change on their WordPress site. Show the user this link and ask them to open it: ' . $url )
 				. ' . When they approve, the change is applied right away. After they say they approved, call this tool again with exactly the same arguments to get the result. Do not say the change is done before that. You cannot approve it yourself.',
 			'approval_url' => $url,
@@ -141,14 +141,10 @@ final class Approvals {
 		);
 
 		if ( $card ) {
-			global $wpdb;
-			$secret = bin2hex( random_bytes( 24 ) );
-			$wpdb->update( Install::table( 'approvals' ), array( 'card_secret_hash' => hash( 'sha256', $secret ) ), array( 'approval_id' => $row['approval_id'] ) );
 			$reply['_meta'] = array(
 				self::META_KEY => array(
 					'id'          => $row['approval_id'],
 					'status'      => 'pending',
-					'secret'      => $secret,
 					'label'       => $preview['label'] ?? '',
 					'changes'     => $preview['changes'] ?? array(),
 					'notes'       => $preview['notes'] ?? array(),
@@ -161,44 +157,23 @@ final class Approvals {
 	}
 
 	/**
-	 * A decision from the in-chat approval card (the app-only tool). Same rules as the approval
-	 * page: same connection and user, still pending, read-only mode and capabilities respected.
+	 * Deny from the in-chat approval card (the app-only tool). Approving is not possible here: it
+	 * needs the approval page. Only the connection and user that asked for the change can deny it.
 	 *
 	 * @param array $ctx {user_id, client_id} of the authenticated connection making the call.
 	 * @return array{ok: bool, status: string, message: string}
 	 */
-	public static function decide_from_card( array $ctx, string $approval_id, string $secret, bool $approve ): array {
+	public static function deny_from_card( array $ctx, string $approval_id ): array {
 		$row = preg_match( '/^[0-9a-f-]{36}$/', $approval_id ) ? self::find( $approval_id ) : null;
 		if ( ! $row || (int) $row['user_id'] !== (int) $ctx['user_id'] || (string) $row['client_id'] !== (string) $ctx['client_id'] ) {
 			return array( 'ok' => false, 'status' => 'unknown', 'message' => 'This approval request was not found for this connection.' );
-		}
-		if ( '' === (string) $row['card_secret_hash'] || ! hash_equals( (string) $row['card_secret_hash'], hash( 'sha256', $secret ) ) ) {
-			return array( 'ok' => false, 'status' => 'refused', 'message' => 'This approval card is out of date. Use the newest card or the approval link.' );
 		}
 		$row = self::expire_if_due( $row );
 		if ( self::PENDING !== $row['status'] ) {
 			return array( 'ok' => false, 'status' => (string) $row['status'], 'message' => 'This request was already decided or has expired.' );
 		}
-
-		// The card secret works once: clear it before acting.
-		global $wpdb;
-		$wpdb->update( Install::table( 'approvals' ), array( 'card_secret_hash' => null ), array( 'approval_id' => $row['approval_id'] ) );
-
-		if ( ! $approve ) {
-			self::deny( $row );
-			return array( 'ok' => true, 'status' => self::DENIED, 'message' => 'Denied. Nothing was changed.' );
-		}
-
-		$tool = Plugin::instance()->tools()->get( (string) $row['tool'] );
-		if ( ! $tool instanceof Write_Tool ) {
-			return array( 'ok' => false, 'status' => 'unknown', 'message' => 'This change can no longer be made.' );
-		}
-		$row    = self::approve( $row, $tool );
-		$result = (array) json_decode( (string) $row['result'], true );
-		if ( self::DONE === $row['status'] ) {
-			return array( 'ok' => true, 'status' => self::DONE, 'message' => (string) ( $result['summary'] ?? 'Change applied.' ) );
-		}
-		return array( 'ok' => false, 'status' => (string) $row['status'], 'message' => (string) ( $result['error'] ?? 'The change was not applied.' ) );
+		self::deny( $row );
+		return array( 'ok' => true, 'status' => self::DENIED, 'message' => 'Denied. Nothing was changed.' );
 	}
 
 	/* ------------------------------------------------------------------

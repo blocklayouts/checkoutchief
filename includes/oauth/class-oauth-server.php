@@ -268,12 +268,7 @@ final class Oauth_Server {
 		header( 'X-Frame-Options: DENY' );
 		header( "Content-Security-Policy: frame-ancestors 'none'" );
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- OAuth parameters arrive in the query string.
-		$q = array();
-		foreach ( array( 'response_type', 'client_id', 'redirect_uri', 'state', 'scope', 'code_challenge', 'code_challenge_method', 'resource' ) as $key ) {
-			$q[ $key ] = isset( $_GET[ $key ] ) ? (string) wp_unslash( $_GET[ $key ] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Must stay byte-exact (sanitizing corrupts %-encoded redirect URIs). Each value is compared exactly against stored values or checked against a strict format below, and only ever output escaped or URL-encoded.
-		}
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$q = self::authorize_params();
 
 		$client = self::get_client( $q['client_id'] );
 		if ( ! $client ) {
@@ -314,6 +309,66 @@ final class Oauth_Server {
 		}
 
 		$this->render_consent( $client, in_array( self::SCOPE_WRITE, explode( ' ', $q['scope'] ), true ) || '' === $q['scope'], $q['redirect_uri'] );
+	}
+
+	/**
+	 * The OAuth parameters of an authorization request, each sanitized for what it may contain.
+	 * Values that are not valid come back empty, and the request is then refused.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function authorize_params(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- OAuth parameters arrive in the query string; the request carries its own proof (PKCE).
+		$raw       = static fn( string $key ): string => isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ? sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) : '';
+		$client_id = $raw( 'client_id' );
+		$q         = array(
+			'response_type'         => $raw( 'response_type' ),
+			'client_id'             => $client_id,
+			'scope'                 => $raw( 'scope' ),
+			'code_challenge'        => $raw( 'code_challenge' ),
+			'code_challenge_method' => $raw( 'code_challenge_method' ),
+			// Opaque value the AI app gets back unchanged: keep printable ASCII only (RFC 6749 allows %x20-7E).
+			'state'                 => isset( $_GET['state'] ) && is_string( $_GET['state'] ) ? substr( (string) preg_replace( '/[^\x20-\x7E]/', '', wp_unslash( $_GET['state'] ) ), 0, 1024 ) : '', // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized by the preg_replace() allow-list on this line.
+			// Allowing only the schemes this app registered keeps app addresses such as cursor:// intact.
+			'redirect_uri'          => isset( $_GET['redirect_uri'] ) && is_string( $_GET['redirect_uri'] ) ? sanitize_url( wp_unslash( $_GET['redirect_uri'] ), self::client_schemes( $client_id ) ) : '',
+			'resource'              => isset( $_GET['resource'] ) && is_string( $_GET['resource'] ) ? self::sanitize_resource( sanitize_url( wp_unslash( $_GET['resource'] ) ) ) : '',
+		);
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		return $q;
+	}
+
+	/**
+	 * URL schemes of the redirect URIs an AI app registered: https, http on localhost, or an app
+	 * scheme such as cursor://. Registration already refused javascript:, data: and similar.
+	 *
+	 * @return string[]
+	 */
+	private static function client_schemes( string $client_id ): array {
+		$client  = '' !== $client_id ? self::get_client( $client_id ) : null;
+		$schemes = array();
+		foreach ( $client ? (array) json_decode( (string) $client['redirect_uris'], true ) : array() as $uri ) {
+			$scheme = strtolower( (string) wp_parse_url( (string) $uri, PHP_URL_SCHEME ) );
+			if ( '' !== $scheme ) {
+				$schemes[] = $scheme;
+			}
+		}
+		return $schemes ?: array( 'https' );
+	}
+
+	/**
+	 * The resource indicator (RFC 8707). Only this store's own MCP address is accepted; anything
+	 * else is dropped and the token is issued for this store as usual.
+	 */
+	private static function sanitize_resource( string $resource ): string {
+		if ( '' === $resource || strlen( $resource ) > 2000 ) {
+			return '';
+		}
+		$parts = wp_parse_url( $resource );
+		$mcp   = wp_parse_url( self::mcp_url() );
+		$same  = is_array( $parts ) && in_array( $parts['scheme'] ?? '', array( 'http', 'https' ), true )
+			&& strtolower( (string) ( $parts['host'] ?? '' ) ) === strtolower( (string) ( $mcp['host'] ?? '' ) )
+			&& ( $parts['port'] ?? null ) === ( $mcp['port'] ?? null );
+		return $same ? $resource : '';
 	}
 
 	/**
@@ -474,7 +529,7 @@ final class Oauth_Server {
 				'scope'          => $scope,
 				'code_challenge' => $challenge,
 				'redirect_uri'   => $redirect_uri,
-				'resource'       => $resource,
+				'resource'       => '' !== (string) $resource ? $resource : null,
 				'expires_at'     => gmdate( 'Y-m-d H:i:s', time() + $ttl ),
 				'created_at'     => current_time( 'mysql', true ),
 			),
@@ -561,7 +616,7 @@ final class Oauth_Server {
 		$header = (string) $request->get_header( 'authorization' );
 		if ( '' === $header ) {
 			// Some Apache setups only expose the header here.
-			$header = isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ? (string) wp_unslash( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$header = isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ) : '';
 		}
 		if ( ! preg_match( '/^Bearer\s+(\S+)$/i', trim( $header ), $m ) ) {
 			return null;

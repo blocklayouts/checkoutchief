@@ -77,7 +77,8 @@ final class Router {
 		if ( $home . '/authorize' === $path && 'GET' === $method ) {
 			$client_id = isset( $_GET['client_id'] ) ? sanitize_text_field( wp_unslash( $_GET['client_id'] ) ) : '';
 			if ( str_starts_with( $client_id, 'cc_' ) && Oauth_Server::get_client( $client_id ) ) {
-				$query = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through to our own authorize page, which validates every parameter.
+				// Rebuilt from the sanitized parameters rather than passing the raw query string on.
+				$query = http_build_query( array_filter( Oauth_Server::authorize_params(), 'strlen' ), '', '&', PHP_QUERY_RFC3986 );
 				wp_safe_redirect( self::authorize_url() . ( '' !== $query ? '?' . $query : '' ), 302 );
 				exit;
 			}

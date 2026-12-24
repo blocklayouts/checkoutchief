@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="https://wordpress.org/plugins/checkoutchief/">WordPress.org</a> ·
   <a href="https://checkoutchief.com/">Website</a> ·
   <a href="https://checkoutchief.com/docs/getting-started/">Getting started</a> ·
   <a href="https://checkoutchief.com/docs/">Docs</a> ·
@@ -32,7 +33,7 @@ It is built for store owners who want AI help without giving up control.
 ## Features
 
 - **One-click connect.** Paste one address into your AI app, sign in to your store and approve. A full OAuth 2.1 sign-in, so there are no API keys or application passwords to copy.
-- **You approve every change.** The AI shows the old and new value and waits. Approve in a card right in the chat, or on an approval page on your own site.
+- **You approve every change.** The AI shows the old and new value and waits. You approve on an approval page on your own site, signed in to WordPress, so no AI app can approve for you.
 - **Activity log and undo.** Every request is logged: what was read, what changed, which app asked and who approved it. Product and order status changes undo in one click.
 - **Private by default.** Customer emails and phone numbers are masked. Only name, city and country are shared unless you choose otherwise.
 - **Read-only mode.** Block every change during a sale, an audit or while you try things out.
@@ -50,11 +51,11 @@ It is built for store owners who want AI help without giving up control.
 
 ```text
 You:     Put the Classic Tee on sale for $41.
-Claude:  Here's the change. Approve it to apply.
+Claude:  Here's the change. Approve it on your site to apply.
          ┌────────────────────────────────────────────┐
          │ Approve this change?                       │
          │ Sale price   —  →  $41.00                  │
-         │ [ Approve and apply ]  [ Deny ]            │
+         │ [ Approve on your site ]  [ Deny ]         │
          └────────────────────────────────────────────┘
 ```
 
@@ -92,8 +93,8 @@ Reading is always allowed for a connected app. Changes only work for apps you al
 ## Installation
 
 1. Install and activate WooCommerce.
-2. Download this repository as a zip (**Code → Download ZIP**) and upload it in **Plugins → Add New → Upload Plugin**, or clone it into `wp-content/plugins/checkoutchief`.
-3. Activate **CheckoutChief** and open **CheckoutChief → Overview**.
+2. In WordPress, go to **Plugins → Add New**, search for **CheckoutChief**, then install and activate it. You can also download it from [WordPress.org](https://wordpress.org/plugins/checkoutchief/).
+3. Open **CheckoutChief → Overview**.
 4. Follow [Getting started](https://checkoutchief.com/docs/getting-started/) to connect your first AI app.
 
 If an app cannot connect, run **CheckoutChief → Overview → Connection check** first.
@@ -109,6 +110,13 @@ Deleting the plugin removes everything it stored.
 Bug reports and ideas are welcome in [issues](https://github.com/blocklayouts/checkoutchief/issues). Please include your WordPress, WooCommerce and PHP versions and the result of the connection check.
 
 Found a security problem? Please report it privately with **Security → Report a vulnerability**, not in a public issue.
+
+## Releasing
+
+1. Set the new version in `checkoutchief.php` (header and `CHECKOUTCHIEF_VERSION`) and in `readme.txt` (**Stable tag** and changelog), then push to `main`.
+2. Publish a GitHub release whose tag is that version, for example `1.1.0`. The [deploy workflow](.github/workflows/deploy.yml) sends it to WordPress.org and attaches the zip to the release.
+
+To update only the readme or the images in `.wordpress-org`, run **Actions → Update WordPress.org readme and assets**.
 
 ## License
 

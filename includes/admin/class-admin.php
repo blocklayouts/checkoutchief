@@ -24,6 +24,15 @@ final class Admin {
 	const SLUG = 'checkoutchief';
 	const CAP  = 'manage_woocommerce';
 
+	/** Where people can read about CheckoutChief Pro. A plain link: nothing is sent or loaded from it. */
+	const PRO_URL = 'https://checkoutchief.com/pricing/';
+
+	/** Pages with the sidebar. Activity and Tools use the full width. */
+	const SIDEBAR_PAGES = array( 'overview', 'apps', 'settings' );
+
+	/** Key of the page being shown, set by open(). */
+	private string $current_page = '';
+
 	/** Page key => [slug, menu title]. */
 	const PAGES = array(
 		'overview' => array( 'checkoutchief', 'Overview' ),
@@ -203,6 +212,8 @@ final class Admin {
 		if ( ! current_user_can( self::CAP ) ) {
 			wp_die( esc_html__( 'You are not allowed to view this page.', 'checkoutchief' ), 403 );
 		}
+		$this->current_page = $current;
+
 		$connections = count( Oauth_Server::connections() );
 		$read_only   = (bool) Settings::get( 'read_only_mode' );
 		$labels      = array(
@@ -249,11 +260,16 @@ final class Admin {
 					<p><?php echo esc_html( $subtitle ); ?></p>
 				</div>
 			</div>
-			<div class="cc-stack">
+			<div class="cc-layout<?php echo in_array( $current, self::SIDEBAR_PAGES, true ) ? ' cc-layout--sidebar' : ''; ?>">
+			<div class="cc-layout__main cc-stack">
 		<?php
 	}
 
 	private function close(): void {
+		echo '</div>';
+		if ( in_array( $this->current_page, self::SIDEBAR_PAGES, true ) ) {
+			$this->render_sidebar();
+		}
 		echo '</div></div>';
 	}
 
@@ -954,6 +970,79 @@ final class Admin {
 	}
 
 	/** First sentence of a tool's description, which is written for the AI. */
+	/** Whether to mention Pro. Never when Pro is already active. */
+	private static function show_pro(): bool {
+		return ! defined( 'CHECKOUTCHIEF_PRO_VERSION' );
+	}
+
+	/** Link to another site, opened in a new tab. */
+	private static function external_link( string $url, string $label, string $css = '' ): void {
+		printf(
+			'<a class="%1$s" href="%2$s" target="_blank" rel="noopener">%3$s<span class="screen-reader-text"> %4$s</span></a>',
+			esc_attr( $css ),
+			esc_url( $url ),
+			esc_html( $label ),
+			esc_html__( '(opens in a new tab)', 'checkoutchief' )
+		);
+	}
+
+	/** Sidebar: store address, Pro and links. */
+	private function render_sidebar(): void {
+		$extras = array(
+			__( 'Bulk price and stock edits', 'checkoutchief' ),
+			__( 'Coupons and refunds', 'checkoutchief' ),
+			__( 'Sales, product and customer reports', 'checkoutchief' ),
+			__( 'New products and customer edits', 'checkoutchief' ),
+		);
+		$links  = array(
+			array( 'rocket', 'https://checkoutchief.com/docs/getting-started/', __( 'Getting started', 'checkoutchief' ) ),
+			array( 'book', 'https://checkoutchief.com/docs/', __( 'Documentation', 'checkoutchief' ) ),
+			array( 'help', 'https://wordpress.org/support/plugin/checkoutchief/', __( 'Support', 'checkoutchief' ) ),
+			array( 'clock', 'https://checkoutchief.com/changelog/', __( 'Changelog', 'checkoutchief' ) ),
+			array( 'star', 'https://wordpress.org/support/plugin/checkoutchief/reviews/', __( 'Leave a review', 'checkoutchief' ) ),
+		);
+		?>
+		<aside class="cc-layout__side" aria-label="<?php esc_attr_e( 'Store address and links', 'checkoutchief' ); ?>">
+			<section class="cc-card cc-side">
+				<h2><label for="cc-side-url"><?php esc_html_e( 'MCP URL', 'checkoutchief' ); ?></label></h2>
+				<p><?php esc_html_e( 'Paste this address into any AI app to connect it to your store.', 'checkoutchief' ); ?></p>
+				<div class="cc-copy">
+					<input type="text" readonly class="cc-input cc-input--mono" id="cc-side-url" value="<?php echo esc_attr( Oauth_Server::mcp_url() ); ?>" onclick="this.select()" />
+					<button type="button" class="cc-btn" data-cc-copy="cc-side-url"><?php esc_html_e( 'Copy', 'checkoutchief' ); ?></button>
+				</div>
+			</section>
+
+			<?php if ( self::show_pro() ) : ?>
+				<section class="cc-card cc-side cc-side--pro">
+					<h2><?php esc_html_e( 'CheckoutChief Pro', 'checkoutchief' ); ?></h2>
+					<p><?php esc_html_e( 'Put 50 products on sale with one approval, and more:', 'checkoutchief' ); ?></p>
+					<ul class="cc-side__checks">
+						<?php foreach ( $extras as $extra ) : ?>
+							<li>
+								<?php echo self::icon( 'tick' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own static SVG. ?>
+								<span><?php echo esc_html( $extra ); ?></span>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+					<?php self::external_link( self::PRO_URL, __( 'See CheckoutChief Pro', 'checkoutchief' ), 'cc-btn cc-btn--primary' ); ?>
+				</section>
+			<?php endif; ?>
+
+			<section class="cc-card cc-side">
+				<h2><?php esc_html_e( 'Links', 'checkoutchief' ); ?></h2>
+				<ul class="cc-side__links">
+					<?php foreach ( $links as list( $icon, $href, $label ) ) : ?>
+						<li>
+							<?php echo self::icon( $icon ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own static SVG. ?>
+							<?php self::external_link( $href, $label ); ?>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			</section>
+		</aside>
+		<?php
+	}
+
 	private static function tool_summary( Tool $tool ): string {
 		$parts = preg_split( '/(?<=\.)\s+/', $tool->description(), 2 );
 		return (string) ( $parts[0] ?? '' );
@@ -1092,11 +1181,17 @@ final class Admin {
 		$paths = array(
 			'copy'  => '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
 			'check' => '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
+			'tick'  => '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 			'info'  => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
 			'alert' => '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17h.01"/>',
 			'plug'  => '<path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/>',
 			'list'  => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
 			'undo'  => '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+			'rocket' => '<path d="M12 15l-3-3c1-4 4-8 11-9-1 7-5 10-8 12z"/><path d="M9 12H5l2-4h4M12 15v4l4-2v-4M6 16c-1.5 1-2 4-2 4s3-.5 4-2"/>',
+			'book'  => '<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/>',
+			'help'  => '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.700M12 16.5h.01"/>',
+			'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+			'star'  => '<path d="M12 3.5l2.600 5.3 5.900.9-4.3 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800L3.5 9.700l5.900-.9z"/>',
 		);
 		return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ( $paths[ $name ] ?? '' ) . '</svg>';
 	}

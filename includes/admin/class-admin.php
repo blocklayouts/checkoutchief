@@ -990,8 +990,8 @@ final class Admin {
 	private function render_sidebar(): void {
 		$extras = array(
 			__( 'Bulk price and stock edits', 'checkoutchief' ),
+			__( 'Scheduled reports and exports by email', 'checkoutchief' ),
 			__( 'Coupons and refunds', 'checkoutchief' ),
-			__( 'Sales, product and customer reports', 'checkoutchief' ),
 			__( 'New products and customer edits', 'checkoutchief' ),
 		);
 		$links  = array(

@@ -5,7 +5,7 @@ Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
 Requires Plugins: woocommerce
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -133,6 +133,10 @@ CheckoutChief stores, in your WordPress database:
 CheckoutChief has no servers of its own and never sends data to the plugin authors. Store data leaves your site only when an AI app you connected asks for it, as described under External services.
 
 == Changelog ==
+
+= 1.1.1 =
+* New: a sidebar on the Overview, Connected apps and Settings pages, with your store's MCP URL and a copy button, plus links to the docs, support and changelog.
+* New: a short overview of what CheckoutChief Pro adds, in the same sidebar.
 
 = 1.1.0 =
 * New: "Connect an AI app" on the Overview page, with step-by-step setup for Claude, ChatGPT, Claude Code, Cursor, VS Code and other MCP apps, and one-click links for Claude, Cursor and VS Code.
